@@ -17,6 +17,7 @@ class StaffAccountPublic(BaseModel):
     id: int
     identifier: str
     display_name: str
+    role: str = "admin"
 
     model_config = ConfigDict(from_attributes=True)
 

@@ -62,10 +62,14 @@ def provision_staff_account(
     identifier: str,
     display_name: str,
     plain_key: str,
+    role: str = "admin",
     is_active: bool = True,
 ) -> StaffAccount:
     ident = identifier.strip().lower()
     name = display_name.strip()
+    role_val = (role or "admin").strip().lower()
+    if role_val not in ("admin", "technician"):
+        raise ValueError(f"Invalid role '{role}'. Must be 'admin' or 'technician'.")
     if not ident:
         raise ValueError("Identifier is required.")
     if not name:
@@ -80,6 +84,7 @@ def provision_staff_account(
     account = StaffAccount(
         identifier=ident,
         display_name=name,
+        role=role_val,
         access_key_hash=hash_access_key(plain_key),
         is_active=is_active,
     )
@@ -177,6 +182,7 @@ def main(argv: Optional[list] = None) -> int:
     p_create = sub.add_parser("create", help="Provision a new staff account")
     p_create.add_argument("--identifier", required=True, help="Unique staff identifier (e.g. staff-1)")
     p_create.add_argument("--display-name", required=True, help="Display name shown to staff")
+    p_create.add_argument("--role", choices=["admin", "technician"], default="admin", help="Staff role (admin | technician, default: admin)")
     p_create.add_argument("--inactive", action="store_true", help="Create account in inactive state")
     p_create.add_argument("--access-key-stdin", action="store_true", help="Read access key from stdin")
 
@@ -206,16 +212,17 @@ def main(argv: Optional[list] = None) -> int:
                 identifier=args.identifier,
                 display_name=args.display_name,
                 plain_key=key,
+                role=args.role,
                 is_active=not args.inactive,
             )
-            print(f"Provisioned staff account #{acc.id} ({acc.identifier}, active={acc.is_active}).")
+            print(f"Provisioned staff account #{acc.id} ({acc.identifier}, role={acc.role}, active={acc.is_active}).")
         elif args.command == "list":
             accounts = db.query(StaffAccount).order_by(StaffAccount.id.asc()).all()
             if not accounts:
                 print("No staff accounts provisioned.")
             for acc in accounts:
                 status_label = "active" if acc.is_active else "inactive"
-                print(f"#{acc.id}\t{acc.identifier}\t{acc.display_name}\t[{status_label}]")
+                print(f"#{acc.id}\t{acc.identifier}\t{acc.display_name}\t[{acc.role}]\t[{status_label}]")
         elif args.command == "activate":
             acc = set_staff_active_state(db, args.identifier, True)
             print(f"Activated staff account '{acc.identifier}'.")
