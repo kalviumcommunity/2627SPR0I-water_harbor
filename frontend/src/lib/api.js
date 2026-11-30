@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { fetchAllPages } from './paginate.js';
 
 export const API_BASE_URL =
   (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL) ||
@@ -82,12 +83,17 @@ export async function updateCampusLocation(locationId, payload) {
 
 // ── Water Points ────────────────────────────────────────────────────────────
 export async function fetchWaterPoints({ includeInactive = false, campusLocationId, type } = {}) {
-  const params = {};
-  if (includeInactive) params.include_inactive = true;
-  if (campusLocationId) params.campus_location_id = campusLocationId;
-  if (type) params.type = type;
-  const res = await apiClient.get('/api/water-points', { params });
-  return res.data;
+  const baseParams = {};
+  if (includeInactive) baseParams.include_inactive = true;
+  if (campusLocationId) baseParams.campus_location_id = campusLocationId;
+  if (type) baseParams.type = type;
+
+  return fetchAllPages(async ({ skip, limit }) => {
+    const res = await apiClient.get('/api/water-points', {
+      params: { ...baseParams, skip, limit },
+    });
+    return res.data;
+  });
 }
 
 export async function createWaterPoint(payload) {
@@ -102,8 +108,21 @@ export async function updateWaterPoint(waterPointId, payload) {
 
 // ── Public Reports & Confirmations ──────────────────────────────────────────
 export async function fetchReports() {
-  const res = await apiClient.get('/api/reports');
-  return res.data;
+  const [unresolved, resolved] = await Promise.all([
+    fetchAllPages(async ({ skip, limit }) => {
+      const res = await apiClient.get('/api/reports', {
+        params: { status: 'reported_unavailable', skip, limit },
+      });
+      return res.data;
+    }),
+    apiClient
+      .get('/api/reports', {
+        params: { status: 'staff_confirmed_resolved', limit: 100 },
+      })
+      .then((res) => res.data),
+  ]);
+
+  return [...unresolved, ...resolved];
 }
 
 export async function fetchMyConfirmations() {
@@ -161,8 +180,21 @@ export async function staffLogout(client = apiClient) {
 }
 
 export async function fetchStaffReports() {
-  const res = await apiClient.get('/api/staff/reports');
-  return res.data;
+  const [unresolved, resolved] = await Promise.all([
+    fetchAllPages(async ({ skip, limit }) => {
+      const res = await apiClient.get('/api/staff/reports', {
+        params: { status: 'reported_unavailable', skip, limit },
+      });
+      return res.data;
+    }),
+    apiClient
+      .get('/api/staff/reports', {
+        params: { status: 'staff_confirmed_resolved', limit: 100 },
+      })
+      .then((res) => res.data),
+  ]);
+
+  return [...unresolved, ...resolved];
 }
 
 export async function claimReport(reportId) {
