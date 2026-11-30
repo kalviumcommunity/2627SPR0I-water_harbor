@@ -13,6 +13,7 @@ import {
   fetchDashboardData,
   performStaffLogout,
   startDashboardPolling,
+  createRequestSequenceGuard,
 } from '../src/lib/reliability.js';
 import { setCsrfToken, getCsrfToken, staffLogout } from '../src/lib/api.js';
 
@@ -348,4 +349,89 @@ test('startDashboardPolling polls at 30s and cleans up on unmount', () => {
   // Late callback after unmount must not invoke refresh
   registeredFn();
   assert.equal(ticks, 2);
+});
+
+test('startDashboardPolling pauses when document.hidden is true and resumes on visible or focus', () => {
+  let timerFn = null;
+  const fakeTimers = {
+    setInterval(fn) {
+      timerFn = fn;
+      return 101;
+    },
+    clearInterval() {},
+  };
+
+  const docListeners = {};
+  const fakeDoc = {
+    hidden: true,
+    addEventListener(event, fn) {
+      docListeners[event] = fn;
+    },
+    removeEventListener(event) {
+      delete docListeners[event];
+    },
+  };
+
+  const winListeners = {};
+  const fakeWin = {
+    addEventListener(event, fn) {
+      winListeners[event] = fn;
+    },
+    removeEventListener(event) {
+      delete winListeners[event];
+    },
+  };
+
+  let ticks = 0;
+  const stopPolling = startDashboardPolling(
+    () => {
+      ticks += 1;
+    },
+    30000,
+    fakeTimers,
+    fakeDoc,
+    fakeWin
+  );
+
+  // 1. When hidden, timer tick does NOT increment ticks
+  timerFn();
+  assert.equal(ticks, 0, 'Polling must pause when document is hidden');
+
+  // 2. When document becomes visible (visibilitychange), triggers refresh
+  fakeDoc.hidden = false;
+  docListeners['visibilitychange']();
+  assert.equal(ticks, 1, 'Refetches on visibility change to visible');
+
+  // 3. When window receives focus, triggers refresh
+  winListeners['focus']();
+  assert.equal(ticks, 2, 'Refetches on window focus');
+
+  // 4. While visible, timer ticks work normally
+  timerFn();
+  assert.equal(ticks, 3);
+
+  // 5. Unmount clears listeners
+  stopPolling();
+  assert.equal(Object.keys(docListeners).length, 0);
+  assert.equal(Object.keys(winListeners).length, 0);
+});
+
+test('createRequestSequenceGuard ignores stale or out-of-order responses', () => {
+  const guard = createRequestSequenceGuard();
+
+  const ticket1 = guard.nextSequence();
+  assert.equal(ticket1.sequence, 1);
+  assert.equal(ticket1.isLatest(), true);
+
+  const ticket2 = guard.nextSequence();
+  assert.equal(ticket2.sequence, 2);
+  assert.equal(ticket2.isLatest(), true);
+  // ticket1 is now stale
+  assert.equal(ticket1.isLatest(), false);
+
+  const ticket3 = guard.nextSequence();
+  assert.equal(ticket3.sequence, 3);
+  assert.equal(ticket1.isLatest(), false);
+  assert.equal(ticket2.isLatest(), false);
+  assert.equal(ticket3.isLatest(), true);
 });

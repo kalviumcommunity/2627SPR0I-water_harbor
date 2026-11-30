@@ -20,6 +20,7 @@ import {
   setCsrfToken,
 } from '../lib/api';
 import {
+  createRequestSequenceGuard,
   executeKeyedSingleFlight,
   fetchDashboardData,
   formatBackendError,
@@ -42,7 +43,7 @@ export function AppProvider({ children }) {
   const [staffAuthLoading, setStaffAuthLoading] = useState(true);
 
   const inFlightRefreshRef = useRef(null);
-  const requestGenerationRef = useRef(0);
+  const requestGuardRef = useRef(createRequestSequenceGuard());
   const isMountedRef = useRef(true);
 
   const showToast = useCallback((message, type = 'info', duration = 4000) => {
@@ -112,7 +113,7 @@ export function AppProvider({ children }) {
         return currentInFlight.promise;
       }
 
-      const myGeneration = ++requestGenerationRef.current;
+      const ticket = requestGuardRef.current.nextSequence();
 
       return executeKeyedSingleFlight(
         inFlightRefreshRef,
@@ -139,10 +140,7 @@ export function AppProvider({ children }) {
                 fetchMyConfirmations().catch(() => []),
               ]);
 
-            if (
-              !isMountedRef.current ||
-              myGeneration !== requestGenerationRef.current
-            ) {
+            if (!isMountedRef.current || !ticket.isLatest()) {
               return { ok: false, aborted: true };
             }
 
@@ -154,10 +152,7 @@ export function AppProvider({ children }) {
             setLastUpdated(new Date().toISOString());
             return { ok: true, waterPoints: wpData, reports: repData };
           } catch (err) {
-            if (
-              !isMountedRef.current ||
-              myGeneration !== requestGenerationRef.current
-            ) {
+            if (!isMountedRef.current || !ticket.isLatest()) {
               return { ok: false, aborted: true };
             }
 
@@ -188,10 +183,7 @@ export function AppProvider({ children }) {
             }
             return { ok: false, error: err, message };
           } finally {
-            if (
-              isMountedRef.current &&
-              myGeneration === requestGenerationRef.current
-            ) {
+            if (isMountedRef.current && ticket.isLatest()) {
               setLoading(false);
               setIsRefreshing(false);
             }
