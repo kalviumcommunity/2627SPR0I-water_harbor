@@ -16,6 +16,7 @@ from sqlalchemy.sql import func
 from app.db.base import Base
 
 if TYPE_CHECKING:
+    from app.models.issue_event import IssueEvent
     from app.models.staff_account import StaffAccount
     from app.models.water_point import WaterPoint
 
@@ -108,6 +109,12 @@ class IssueReport(Base):
     confirmations: Mapped[List["ReportConfirmation"]] = relationship(
         "ReportConfirmation",
         back_populates="report",
+    )
+    events: Mapped[List["IssueEvent"]] = relationship(
+        "IssueEvent",
+        back_populates="report",
+        cascade="all, delete-orphan",
+        order_by="IssueEvent.created_at.desc()",
     )
 
     # Constraints and Indexes:

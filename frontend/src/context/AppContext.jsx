@@ -16,6 +16,7 @@ import {
   submitReport,
   confirmReport as apiConfirmReport,
   claimReport as apiClaimReport,
+  unclaimReport as apiUnclaimReport,
   resolveReport,
   setCsrfToken,
 } from '../lib/api';
@@ -356,6 +357,25 @@ export function AppProvider({ children }) {
     }
   };
 
+  // Staff unclaim action (BL-5.2)
+  const unclaimReportAction = async (reportId) => {
+    try {
+      const updated = await apiUnclaimReport(reportId);
+      setReports((prev) =>
+        prev.map((r) => (r.id === reportId ? updated : r))
+      );
+      showToast('Issue unclaimed successfully.', 'success');
+      return updated;
+    } catch (err) {
+      if (err?.response?.status === 401) {
+        setCsrfToken(null);
+        setStaffSession(null);
+      }
+      showToast(formatBackendError(err, 'unclaim'), 'error');
+      throw err;
+    }
+  };
+
   // Resolve an issue report (Staff action using HttpOnly cookie session)
   const resolveReportAction = async (reportId, resolutionNotes) => {
     let originalReport = null;
@@ -489,6 +509,7 @@ export function AppProvider({ children }) {
     addReport,
     confirmReportAction,
     claimReportAction,
+    unclaimReportAction,
     resolveReportAction,
     createCampusLocationAction,
     updateCampusLocationAction,

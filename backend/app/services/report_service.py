@@ -2,6 +2,7 @@ from typing import List, Optional, Tuple
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
+from app.models.issue_event import IssueEvent
 from app.models.report import IssueReport, ReportStatus
 from app.models.staff_account import StaffAccount
 from app.schemas.report import IssueReportCreate
@@ -98,19 +99,48 @@ class ReportService:
 
         # Database-level constraint enforcement
         try:
-            return report_repo.create(
+            created_rep = report_repo.create(
                 db,
                 water_point_id=report_in.water_point_id,
                 description=report_in.description,
                 photo_key=photo_key,
                 photo_content_type=photo_content_type,
             )
+            self.record_event(
+                db,
+                report_id=created_rep.id,
+                staff_id=None,
+                event_type="created",
+                details="Report filed",
+            )
+            return created_rep
         except IntegrityError:
             db.rollback()
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail=f"An active unresolved report already exists for water point {report_in.water_point_id}.",
             )
+
+    def record_event(
+        self,
+        db: Session,
+        report_id: int,
+        staff_id: Optional[int],
+        event_type: str,
+        details: Optional[str] = None,
+    ) -> IssueEvent:
+        """Record an issue lifecycle event."""
+        return report_repo.create_event(
+            db,
+            report_id=report_id,
+            staff_id=staff_id,
+            event_type=event_type,
+            details=details,
+        )
+
+    def get_report_events(self, db: Session, report_id: int) -> List[IssueEvent]:
+        """Fetch audit lifecycle events for a report."""
+        return report_repo.get_events(db, report_id=report_id)
 
     def claim_report(
         self,
@@ -126,6 +156,13 @@ class ReportService:
         db.expire_all()
         report = self.get_report_or_404(db, report_id=report_id)
         if claimed:
+            self.record_event(
+                db,
+                report_id=report.id,
+                staff_id=staff.id,
+                event_type="assigned",
+                details=f"Assigned to {staff.display_name}",
+            )
             return report
 
         if report.status == ReportStatus.STAFF_CONFIRMED_RESOLVED.value:
@@ -143,6 +180,54 @@ class ReportService:
             status_code=status.HTTP_409_CONFLICT,
             detail=f"This issue has already been claimed by {holder_name}.",
         )
+
+    def unclaim_report(
+        self,
+        db: Session,
+        report_id: int,
+        staff: StaffAccount,
+    ) -> IssueReport:
+        """
+        Unclaim an assigned issue report. Technicians can unclaim their own reports;
+        admins can unclaim any report.
+        """
+        report = self.get_report_or_404(db, report_id=report_id)
+        if report.status == ReportStatus.STAFF_CONFIRMED_RESOLVED.value:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Report {report_id} is already resolved.",
+            )
+        if not report.assigned_staff_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Report {report_id} is not currently claimed.",
+            )
+
+        is_admin = getattr(staff, "role", "technician") == "admin"
+        if report.assigned_staff_id != staff.id and not is_admin:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only the assigned technician or an admin can unclaim this report.",
+            )
+
+        unclaimed = report_repo.unclaim_atomic(
+            db, report_id=report_id, staff_id=staff.id, is_admin=is_admin
+        )
+        if not unclaimed:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Report assignment state changed concurrently.",
+            )
+
+        self.record_event(
+            db,
+            report_id=report_id,
+            staff_id=staff.id,
+            event_type="unassigned",
+            details=f"Unassigned by {staff.display_name}",
+        )
+        db.expire_all()
+        return self.get_report_or_404(db, report_id=report_id)
 
     def confirm_report(
         self,
@@ -178,6 +263,13 @@ class ReportService:
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Only active unresolved reports can be confirmed.",
             )
+        self.record_event(
+            db,
+            report_id=report_id,
+            staff_id=None,
+            event_type="confirmed",
+            details="Issue confirmed by student",
+        )
         return count, True
 
     def resolve_report(
@@ -202,6 +294,13 @@ class ReportService:
             resolved_by_staff_id=resolved_by_staff_id,
         )
         if resolved_report is not None:
+            self.record_event(
+                db,
+                report_id=report_id,
+                staff_id=resolved_by_staff_id,
+                event_type="resolved",
+                details=resolution_notes or "Resolved by staff",
+            )
             return resolved_report
 
         # Atomic update matched 0 rows. Inspect current state to return accurate HTTP error:

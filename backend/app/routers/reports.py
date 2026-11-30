@@ -26,6 +26,7 @@ from app.repositories.report_repository import encode_cursor, report_repo
 from app.schemas.report import (
     ConfirmationResponse,
     CursorPage,
+    IssueEventResponse,
     IssueReportCreate,
     IssueReportResolve,
     MyConfirmationsResponse,
@@ -354,3 +355,32 @@ def resolve_report(
         resolution_notes=notes,
         resolved_by_staff_id=current_staff.id,
     )
+
+
+@router.post("/{id}/unclaim", response_model=StaffIssueReportResponse)
+def unclaim_report(
+    id: int,
+    current_staff: StaffAccount = Depends(require_staff_session_with_csrf),
+    db: Session = Depends(get_db),
+):
+    """
+    Unclaim a previously claimed report (BL-5.2).
+    Requires an authenticated staff session and CSRF token.
+    Technicians can unclaim reports assigned to themselves.
+    Admins can unclaim any assigned report.
+    """
+    return report_service.unclaim_report(db, report_id=id, staff=current_staff)
+
+
+@router.get("/{id}/events", response_model=List[IssueEventResponse])
+def get_report_events(
+    id: int,
+    current_staff: StaffAccount = Depends(require_staff_session),
+    db: Session = Depends(get_db),
+):
+    """
+    Fetch the chronological audit lifecycle events for an issue report (BL-5.2).
+    Requires an authenticated staff session.
+    """
+    report_service.get_report_or_404(db, report_id=id)
+    return report_service.get_report_events(db, report_id=id)

@@ -227,6 +227,16 @@ export async function claimReport(reportId) {
   return res.data;
 }
 
+export async function unclaimReport(reportId) {
+  const res = await apiClient.post(`/api/reports/${reportId}/unclaim`);
+  return res.data;
+}
+
+export async function getReportEvents(reportId) {
+  const res = await apiClient.get(`/api/reports/${reportId}/events`);
+  return res.data;
+}
+
 export async function resolveReport(reportId, resolutionNotes) {
   const payload = {
     resolution_notes: resolutionNotes?.trim() || null,

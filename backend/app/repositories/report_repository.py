@@ -5,6 +5,7 @@ from sqlalchemy import and_, or_, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 from app.core.config import settings
+from app.models.issue_event import IssueEvent
 from app.models.report import IssueReport, ReportConfirmation, ReportStatus
 
 
@@ -190,6 +191,66 @@ class ReportRepository:
         result = db.execute(stmt)
         db.commit()
         return (result.rowcount or 0) == 1
+
+    def unclaim_atomic(
+        self,
+        db: Session,
+        report_id: int,
+        staff_id: int,
+        is_admin: bool = False,
+    ) -> bool:
+        """
+        Atomically unclaim an assigned, unresolved report.
+        Technicians can only unclaim their own reports.
+        Admins can unclaim any assigned report.
+        """
+        stmt = (
+            update(IssueReport)
+            .where(
+                IssueReport.id == report_id,
+                IssueReport.status == ReportStatus.REPORTED_UNAVAILABLE.value,
+                IssueReport.assigned_staff_id.isnot(None),
+            )
+        )
+        if not is_admin:
+            stmt = stmt.where(IssueReport.assigned_staff_id == staff_id)
+
+        stmt = stmt.values(
+            assigned_staff_id=None,
+            assigned_at=None,
+        )
+        result = db.execute(stmt)
+        db.commit()
+        return (result.rowcount or 0) == 1
+
+    def create_event(
+        self,
+        db: Session,
+        report_id: int,
+        staff_id: Optional[int],
+        event_type: str,
+        details: Optional[str] = None,
+    ) -> IssueEvent:
+        """Record an issue lifecycle audit event."""
+        event = IssueEvent(
+            report_id=report_id,
+            staff_id=staff_id,
+            event_type=event_type,
+            details=details,
+        )
+        db.add(event)
+        db.commit()
+        db.refresh(event)
+        return event
+
+    def get_events(self, db: Session, report_id: int) -> List[IssueEvent]:
+        """Fetch audit events for a report, ordered chronologically."""
+        return (
+            db.query(IssueEvent)
+            .filter(IssueEvent.report_id == report_id)
+            .order_by(IssueEvent.created_at.asc())
+            .all()
+        )
 
     def add_confirmation(
         self,

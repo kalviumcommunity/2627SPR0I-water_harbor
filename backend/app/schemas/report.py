@@ -52,6 +52,17 @@ class StaffReference(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class IssueEventResponse(BaseModel):
+    id: int
+    report_id: int
+    staff_id: Optional[int] = None
+    event_type: str
+    details: Optional[str] = None
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class StaffIssueReportResponse(PublicIssueReportResponse):
     """Full report representation restricted to authenticated staff sessions."""
     resolved_by: Optional[str] = None
@@ -60,6 +71,7 @@ class StaffIssueReportResponse(PublicIssueReportResponse):
     assigned_staff: Optional[StaffReference] = None
     assigned_at: Optional[datetime] = None
     resolved_by_staff_id: Optional[int] = None
+    events: Optional[List[IssueEventResponse]] = None
 
     @computed_field  # type: ignore[prop-decorator]
     @property
