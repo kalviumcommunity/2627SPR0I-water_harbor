@@ -55,3 +55,53 @@ def test_health_db_operational_error_sanitization(caplog):
                 assert any("Database operational error during health check" in record.message for record in caplog.records)
     finally:
         app.dependency_overrides.clear()
+
+
+def test_ready_endpoint_success(client: TestClient):
+    """GET /ready succeeds when database is reachable and migrations match head."""
+    res = client.get("/ready")
+    assert res.status_code == 200
+    data = res.json()
+    assert data["status"] == "ready"
+    assert data["database"] == "connected"
+    assert data["migration"] == "up-to-date"
+    assert data["revision"] is not None
+
+
+def test_ready_endpoint_database_failure():
+    """GET /ready returns 503 when database connectivity fails."""
+    class BrokenSession:
+        def execute(self, *args, **kwargs):
+            raise Exception("Connection refused")
+
+    def broken_db():
+        yield BrokenSession()
+
+    app.dependency_overrides[get_db] = broken_db
+    try:
+        with TestClient(app) as test_client:
+            res = test_client.get("/ready")
+            assert res.status_code == 503
+            assert "Database connectivity check failed" in res.json()["detail"]
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_ready_endpoint_migration_mismatch_failure(monkeypatch):
+    """GET /ready returns 503 when database migration revision does not match head."""
+    from app.routers import health
+
+    # Simulate database being on an older revision
+    monkeypatch.setattr(
+        health,
+        "check_database_migration_head",
+        lambda db: (False, "outdated_rev_123", "expected_head_456"),
+    )
+
+    with TestClient(app) as test_client:
+        res = test_client.get("/ready")
+        assert res.status_code == 503
+        data = res.json()
+        assert "Database migration not ready" in data["detail"]
+        assert "outdated_rev_123" in data["detail"]
+        assert "expected_head_456" in data["detail"]
