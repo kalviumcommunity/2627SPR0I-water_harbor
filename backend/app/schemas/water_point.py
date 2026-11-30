@@ -104,6 +104,8 @@ class WaterPointResponse(BaseModel):
     campus_location_id: Optional[int] = None
     location_path: List[LocationPathItem] = []
     is_active: bool = True
+    current_status: str = "operational"
+    active_report_id: Optional[int] = None
     created_at: datetime
     updated_at: Optional[datetime] = None
 
