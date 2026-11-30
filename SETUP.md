@@ -93,10 +93,12 @@ Open your web browser and navigate to the following endpoints:
 | **Backend API Documentation** | [http://localhost:8000/docs](http://localhost:8000/docs) |
 
 - Start with the website. Demonstrate the key user flows:
-  - Campus overview statistics and live status indicators.
+  - Campus overview statistics and the latest reported status for each water point.
   - Searching and filtering water points across campus buildings.
   - Submitting a student issue report for an unavailable dispenser.
   - Accessing the Facilities Staff Desk to review reports and record confirmed repairs.
+
+**Status note:** Water-point statuses are based on student-submitted reports and staff updates. The application does not use sensors or independently verify whether a dispenser is currently working.
 - **Note:** You do not need to run `npm run dev` or start the backend separately; Docker Compose has already built and started them.
 
 ---
@@ -143,7 +145,7 @@ Open the interactive Swagger UI:
 [http://localhost:8000/docs](http://localhost:8000/docs)
 
 - Demonstrate available endpoints:
-  - `GET /api/water-points`: List campus water dispensers and their live computed status.
+  - `GET /api/water-points`: List campus water points and their latest status derived from student reports and staff updates.
   - `POST /api/reports`: Anonymous student issue reporting with rate limiting.
   - `POST /api/staff/login`: Staff access key authentication issuing HttpOnly session cookies.
   - `GET /api/staff/reports`: Facilities view of unresolved notices.
