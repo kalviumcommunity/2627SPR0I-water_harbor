@@ -20,6 +20,7 @@ function AppContent() {
           <Routes>
             <Route path="/" element={<DirectoryPage />} />
             <Route path="/report" element={<ReportPage />} />
+            <Route path="/report/:waterPointId" element={<ReportPage />} />
             <Route path="/staff" element={<StaffDashboard />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>

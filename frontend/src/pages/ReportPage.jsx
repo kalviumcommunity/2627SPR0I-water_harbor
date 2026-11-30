@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useSearchParams, useNavigate, Link } from 'react-router-dom';
+import { useSearchParams, useNavigate, Link, useParams } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, ArrowLeft, Send, AlertTriangle, Info, Clock, Building2, Camera, X } from 'lucide-react';
 import { useApp } from '../context/useApp';
 import Chip from '../components/Chip';
@@ -22,11 +22,12 @@ const ALLOWED_PHOTO_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
  * Anonymous student issue submission with optional photo upload.
  */
 export function ReportPage() {
+  const { waterPointId } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { activeWaterPoints, activeReportsMap, addReport, error, loading } = useApp();
 
-  const prefilledWpId = searchParams.get('wp') || '';
+  const prefilledWpId = waterPointId || searchParams.get('wp') || '';
 
   const [selectedWpId, setSelectedWpId] = useState('');
   const [description, setDescription] = useState('');
@@ -36,6 +37,12 @@ export function ReportPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const fileInputRef = useRef(null);
+
+  useEffect(() => {
+    if (prefilledWpId) {
+      setSelectedWpId(String(prefilledWpId));
+    }
+  }, [prefilledWpId]);
 
   useEffect(() => {
     return () => {
