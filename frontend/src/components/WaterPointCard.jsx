@@ -20,21 +20,27 @@ export function WaterPointCard({
 }) {
   const [confirming, setConfirming] = useState(false);
 
-  let computedStatus = 'no_recent_report';
-  let statusLabel = 'No recent report';
+  const serverStatus = waterPoint?.current_status;
+  let computedStatus = 'operational';
+  let statusLabel = 'Operational';
   let badgeStyle = 'bg-[#F8FAFC] text-[#475569] border-[#DFE6F0]';
   let dotColor = 'bg-[#8C9CB3]';
 
-  if (activeReport) {
+  if (serverStatus === 'reported_unavailable' || activeReport) {
     computedStatus = 'reported_unavailable';
     statusLabel = 'Reported unavailable';
     badgeStyle = 'bg-[#FDF2F2] text-[#B91C1C] border-[#F8C9C9]';
     dotColor = 'bg-[#D94B4B]';
-  } else if (recentResolvedReport) {
+  } else if (serverStatus === 'staff_confirmed_resolved' || recentResolvedReport) {
     computedStatus = 'staff_confirmed_resolved';
     statusLabel = 'Staff-confirmed resolved';
     badgeStyle = 'bg-[#EBF6EE] text-[#15803D] border-[#C6E7CF]';
     dotColor = 'bg-[#2F8A57]';
+  } else {
+    computedStatus = 'operational';
+    statusLabel = 'Operational';
+    badgeStyle = 'bg-[#F8FAFC] text-[#475569] border-[#DFE6F0]';
+    dotColor = 'bg-[#8C9CB3]';
   }
 
   const locationPathLabel = formatLocationPath(waterPoint);
@@ -163,7 +169,7 @@ export function WaterPointCard({
           </div>
         )}
 
-        {computedStatus === 'no_recent_report' && (
+        {(computedStatus === 'no_recent_report' || computedStatus === 'operational') && (
           <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg p-2.5 mb-3.5 text-[11px] text-[#5A6B87] flex items-center gap-1.5">
             <Clock className="w-3 h-3 text-[#8C9CB3] shrink-0" />
             <span>No reports submitted recently. Standard schedule.</span>

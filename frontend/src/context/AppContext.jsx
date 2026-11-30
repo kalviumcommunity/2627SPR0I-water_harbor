@@ -247,9 +247,17 @@ export function AppProvider({ children }) {
     let noRecentReport = 0;
 
     for (const wp of activeWaterPoints) {
-      if (activeReportsMap.has(wp.id)) {
+      const status =
+        wp.current_status ||
+        (activeReportsMap.has(wp.id)
+          ? 'reported_unavailable'
+          : resolvedReportsMap.has(wp.id)
+          ? 'staff_confirmed_resolved'
+          : 'operational');
+
+      if (status === 'reported_unavailable') {
         reportedUnavailable += 1;
-      } else if (resolvedReportsMap.has(wp.id)) {
+      } else if (status === 'staff_confirmed_resolved') {
         staffConfirmedResolved += 1;
       } else {
         noRecentReport += 1;

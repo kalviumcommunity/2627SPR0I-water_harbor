@@ -86,6 +86,9 @@ export async function updateCampusLocation(locationId, payload, ifMatch = null) 
 }
 
 // ── Water Points ────────────────────────────────────────────────────────────
+/**
+ * Fetches water points with server-computed current_status and active_report_id preserved.
+ */
 export async function fetchWaterPoints({ includeInactive = false, campusLocationId, type } = {}) {
   const baseParams = {};
   if (includeInactive) baseParams.include_inactive = true;
