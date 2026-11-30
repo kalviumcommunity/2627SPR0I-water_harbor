@@ -40,48 +40,53 @@ class CampusLocationService:
             pass
 
     # ── Queries ────────────────────────────────────────────────────────────
-    def active_location_ids(self, db: Session) -> Set[int]:
+    def list_locations(self, db: Session, include_inactive: bool = False) -> List[CampusLocation]:
         """
-        Return IDs of locations that are active AND have only active ancestors.
-        A child beneath an inactive parent/ancestor is treated as inactive.
+        BL-3.4: Load all campus locations in a single select query and construct/filter
+        the hierarchical tree in application memory.
         """
-        rows = db.query(
-            CampusLocation.id,
-            CampusLocation.parent_id,
-            CampusLocation.is_active,
-        ).all()
-        active_children: Dict[Optional[int], List[int]] = {}
-        for r in rows:
-            if r.is_active:
-                active_children.setdefault(r.parent_id, []).append(r.id)
+        all_locations = (
+            db.query(CampusLocation)
+            .order_by(
+                CampusLocation.display_order.asc(),
+                CampusLocation.name.asc(),
+                CampusLocation.id.asc(),
+            )
+            .all()
+        )
+        if include_inactive:
+            return all_locations
 
-        result: Set[int] = set()
+        # In-memory hierarchy filtering (single query!)
+        # A node is active if it is active AND all its ancestors are active.
+        active_children: Dict[Optional[int], List[int]] = {}
+        for loc in all_locations:
+            if loc.is_active:
+                active_children.setdefault(loc.parent_id, []).append(loc.id)
+
+        effectively_active_ids: Set[int] = set()
         stack = list(active_children.get(None, []))
         while stack:
             current = stack.pop()
-            if current in result:
+            if current in effectively_active_ids:
                 continue
-            result.add(current)
+            effectively_active_ids.add(current)
             stack.extend(active_children.get(current, []))
-        return result
+
+        return [loc for loc in all_locations if loc.id in effectively_active_ids]
+
+    def active_location_ids(self, db: Session) -> Set[int]:
+        """
+        Return IDs of locations that are active AND have only active ancestors.
+        Computed in a single query via list_locations(include_inactive=False).
+        """
+        locations = self.list_locations(db, include_inactive=False)
+        return {loc.id for loc in locations}
 
     def is_location_effectively_active(self, db: Session, location_id: Optional[int]) -> bool:
         if location_id is None:
             return True
         return location_id in self.active_location_ids(db)
-
-    def list_locations(self, db: Session, include_inactive: bool = False) -> List[CampusLocation]:
-        query = db.query(CampusLocation)
-        if not include_inactive:
-            active_ids = self.active_location_ids(db)
-            if not active_ids:
-                return []
-            query = query.filter(CampusLocation.id.in_(active_ids))
-        return query.order_by(
-            CampusLocation.display_order.asc(),
-            CampusLocation.name.asc(),
-            CampusLocation.id.asc(),
-        ).all()
 
     def get_or_404(
         self, db: Session, location_id: int, include_inactive: bool = True
@@ -96,14 +101,19 @@ class CampusLocationService:
             )
         return location
 
-    def build_path_lookup(self, db: Session) -> Dict[int, List[dict]]:
-        """Return {location_id: [root, ..., node]} path items for all locations."""
-        rows = db.query(
-            CampusLocation.id,
-            CampusLocation.parent_id,
-            CampusLocation.name,
-            CampusLocation.location_type,
-        ).all()
+    def build_path_lookup(
+        self, db: Session, locations: Optional[List[CampusLocation]] = None
+    ) -> Dict[int, List[dict]]:
+        """Return {location_id: [root, ..., node]} path items for all locations in a single query."""
+        if locations is None:
+            rows = db.query(
+                CampusLocation.id,
+                CampusLocation.parent_id,
+                CampusLocation.name,
+                CampusLocation.location_type,
+            ).all()
+        else:
+            rows = locations
         by_id = {r.id: r for r in rows}
         cache: Dict[int, List[dict]] = {}
 
@@ -129,20 +139,25 @@ class CampusLocationService:
     def descendant_ids(
         self, db: Session, location_id: int, active_only: bool = False
     ) -> Set[int]:
-        """Return the location ID plus all descendant IDs."""
-        if active_only and not self.is_location_effectively_active(db, location_id):
-            return set()
+        """Return the location ID plus all descendant IDs in a single query."""
         rows = db.query(
             CampusLocation.id,
             CampusLocation.parent_id,
             CampusLocation.is_active,
         ).all()
+
         children: Dict[int, List[int]] = {}
+        by_id: Dict[int, bool] = {}
         for r in rows:
-            if active_only and not r.is_active:
-                continue
+            by_id[r.id] = r.is_active
             if r.parent_id is not None:
                 children.setdefault(r.parent_id, []).append(r.id)
+
+        if active_only:
+            # Quick check if location_id itself is active
+            if not by_id.get(location_id, False):
+                return set()
+
         result: Set[int] = set()
         stack = [location_id]
         while stack:
@@ -150,7 +165,10 @@ class CampusLocationService:
             if current in result:
                 continue
             result.add(current)
-            stack.extend(children.get(current, []))
+            for child_id in children.get(current, []):
+                if active_only and not by_id.get(child_id, False):
+                    continue
+                stack.append(child_id)
         return result
 
     # ── Validation helpers ─────────────────────────────────────────────────
