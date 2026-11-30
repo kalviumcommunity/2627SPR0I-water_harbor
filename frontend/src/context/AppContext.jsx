@@ -25,6 +25,7 @@ import {
   fetchDashboardData,
   formatBackendError,
   performStaffLogout,
+  revertReportOptimisticUpdate,
 } from '../lib/reliability';
 
 export function AppProvider({ children }) {
@@ -349,12 +350,16 @@ export function AppProvider({ children }) {
 
   // Resolve an issue report (Staff action using HttpOnly cookie session)
   const resolveReportAction = async (reportId, resolutionNotes) => {
-    const previousReports = [...reports];
+    let originalReport = null;
     const nowIso = new Date().toISOString();
     const staffDisplayName = staffSession?.staff?.display_name || 'Staff';
 
-    setReports((prev) =>
-      prev.map((r) =>
+    setReports((prev) => {
+      const target = prev.find((r) => r.id === reportId);
+      if (target) {
+        originalReport = { ...target };
+      }
+      return prev.map((r) =>
         r.id === reportId
           ? {
               ...r,
@@ -364,8 +369,8 @@ export function AppProvider({ children }) {
               resolution_notes: resolutionNotes || null,
             }
           : r
-      )
-    );
+      );
+    });
 
     try {
       const updated = await resolveReport(reportId, resolutionNotes);
@@ -376,7 +381,10 @@ export function AppProvider({ children }) {
       showToast('Water point marked resolved!', 'success');
       return updated;
     } catch (err) {
-      setReports(previousReports);
+      // BL-4.7a: Revert ONLY the affected report rather than overwriting the entire list snapshot
+      setReports((prev) =>
+        revertReportOptimisticUpdate(prev, reportId, originalReport)
+      );
       if (err?.response?.status === 401) {
         setCsrfToken(null);
         setStaffSession(null);

@@ -125,6 +125,19 @@ export async function performStaffLogout({ apiStaffLogout, onSuccess, onError })
 }
 
 /**
+ * Granular optimistic rollback (BL-4.7a):
+ * Reverts ONLY the affected report item within the reports array upon resolution failure,
+ * preserving any concurrent modifications or additions to other reports.
+ */
+export function revertReportOptimisticUpdate(reports, targetReportId, originalReport) {
+  if (!Array.isArray(reports)) return [];
+  if (!originalReport) {
+    return reports.filter((r) => r.id !== targetReportId);
+  }
+  return reports.map((r) => (r.id === targetReportId ? originalReport : r));
+}
+
+/**
  * Request sequence guard (BL-3.3a): tracks monotonically increasing request generations
  * to ignore out-of-order/stale async responses.
  */

@@ -14,6 +14,7 @@ import {
   performStaffLogout,
   startDashboardPolling,
   createRequestSequenceGuard,
+  revertReportOptimisticUpdate,
 } from '../src/lib/reliability.js';
 import { setCsrfToken, getCsrfToken, staffLogout } from '../src/lib/api.js';
 
@@ -434,4 +435,59 @@ test('createRequestSequenceGuard ignores stale or out-of-order responses', () =>
   assert.equal(ticket1.isLatest(), false);
   assert.equal(ticket2.isLatest(), false);
   assert.equal(ticket3.isLatest(), true);
+});
+
+test('revertReportOptimisticUpdate reverts only the targeted report without discarding concurrent updates', () => {
+  const originalReport1 = {
+    id: 1,
+    water_point_id: 10,
+    status: 'reported_unavailable',
+    description: 'Broken faucet',
+  };
+
+  const initialReport2 = {
+    id: 2,
+    water_point_id: 20,
+    status: 'reported_unavailable',
+    assigned_staff_id: null,
+  };
+
+  // State right after optimistic update of report 1
+  const optimisticList = [
+    {
+      ...originalReport1,
+      status: 'staff_confirmed_resolved',
+      resolved_by: 'Staff',
+    },
+    initialReport2,
+  ];
+
+  // While resolution is in-flight, report 2 was claimed by a colleague, and report 3 was filed:
+  const liveListDuringInFlight = [
+    optimisticList[0], // optimistic report 1
+    { ...initialReport2, assigned_staff_id: 42 }, // report 2 claimed concurrently
+    { id: 3, water_point_id: 30, status: 'reported_unavailable' }, // new report 3
+  ];
+
+  // Resolution of report 1 fails (e.g. network drop or 409 conflict)
+  const rolledBackList = revertReportOptimisticUpdate(
+    liveListDuringInFlight,
+    1,
+    originalReport1
+  );
+
+  assert.equal(rolledBackList.length, 3, 'All list items must be preserved');
+
+  // Report 1 is reverted back to original reported_unavailable
+  const reverted1 = rolledBackList.find((r) => r.id === 1);
+  assert.equal(reverted1.status, 'reported_unavailable');
+  assert.equal(reverted1.resolved_by, undefined);
+
+  // Concurrently modified report 2 retained colleague assignment!
+  const keptReport2 = rolledBackList.find((r) => r.id === 2);
+  assert.equal(keptReport2.assigned_staff_id, 42, 'Concurrent updates to other reports must NOT be overwritten');
+
+  // Concurrently filed report 3 is retained!
+  const keptReport3 = rolledBackList.find((r) => r.id === 3);
+  assert.equal(keptReport3.id, 3, 'Concurrent new reports must NOT be discarded');
 });
