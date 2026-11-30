@@ -26,6 +26,14 @@ class Settings(BaseSettings):
     POSTGRES_PORT: int = 5432
     POSTGRES_DB: str = "waterpoint_db"
 
+    # Database Connection Pool & Query Timeout Configuration (BL-2.4)
+    # Connection Budget: workers * (DB_POOL_SIZE + DB_MAX_OVERFLOW) <= Postgres max_connections
+    DB_POOL_SIZE: int = 10
+    DB_MAX_OVERFLOW: int = 20
+    DB_POOL_TIMEOUT: int = 30
+    DB_POOL_RECYCLE: int = 1800
+    DB_STATEMENT_TIMEOUT_MS: int = 30000
+
     # Staff Session & CSRF Configuration
     # In production, SESSION_SECRET_KEY must be explicitly set (>= 32 chars).
     # In development/test, an ephemeral CSPRNG fallback is generated per process if omitted.

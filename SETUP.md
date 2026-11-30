@@ -164,7 +164,32 @@ docker compose down
 
 ---
 
-## 4. Faculty-Approved Host
+## 4. Database Connection Budget & Pool Sizing (BL-2.4)
+
+When deploying with multiple Uvicorn workers or container replicas, manage database connections according to the connection budget rule:
+
+$$\text{Total Max Connections} = N_{\text{workers}} \times (\text{DB\_POOL\_SIZE} + \text{DB\_MAX\_OVERFLOW}) \le \text{Postgres } \texttt{max\_connections} - \text{Reserve}$$
+
+Where:
+- **`DB_POOL_SIZE`** (default: `10`): Number of persistent connections per worker process maintained in the SQLAlchemy connection pool.
+- **`DB_MAX_OVERFLOW`** (default: `20`): Maximum temporary spill-over connections permitted per worker during high load bursts.
+- **`DB_POOL_TIMEOUT`** (default: `30` seconds): Seconds to wait before timing out if all connections in the pool and overflow are busy.
+- **`DB_POOL_RECYCLE`** (default: `1800` seconds / 30 mins): Maximum age of a connection before being recycled to prevent stale socket accumulation.
+- **`DB_STATEMENT_TIMEOUT_MS`** (default: `30000` ms / 30 seconds): PostgreSQL server-side query execution timeout to prevent runaway queries from exhausting connections.
+- **Reserve** (typically `5`–`10` connections): Reserved for administrative access, migrations (`alembic`), and health checks.
+
+### Example Sizing Table
+
+| Environment | PostgreSQL `max_connections` | Workers (`WEB_CONCURRENCY`) | `DB_POOL_SIZE` | `DB_MAX_OVERFLOW` | Peak App Connections | Safe Headroom |
+|---|---|---|---|---|---|---|
+| **Local Dev** | 100 | 1 | 10 | 20 | 30 | 70 |
+| **Docker Compose** | 100 | 2 | 10 | 20 | 60 | 40 |
+| **Production (Small)** | 100 | 4 | 5 | 10 | 60 | 40 |
+| **Managed DB (Free Tier)** | 20 | 1 | 5 | 5 | 10 | 10 |
+
+---
+
+## 5. Faculty-Approved Host
 
 Pending confirmation from the faculty.
 
@@ -173,6 +198,6 @@ The host will be updated to one of the approved options:
 - Oracle Cloud free tier
 - Campus VM
 
-## 5. Payment Declaration
+## 6. Payment Declaration
 
 No payment card or paid plan was used for this setup. All components run on free-tier, open-source containerized infrastructure.
