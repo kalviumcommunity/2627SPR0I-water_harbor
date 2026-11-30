@@ -103,6 +103,9 @@ class Settings(BaseSettings):
         "http://localhost:8000",
     ]
 
+    # Prometheus Observability Metrics (BL-4.6b)
+    ENABLE_METRICS: bool = True
+
     model_config = SettingsConfigDict(
         env_file=(".env", str(BASE_DIR / ".env")),
         extra="ignore",

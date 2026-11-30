@@ -7,6 +7,8 @@ from datetime import datetime, timezone
 from typing import Callable
 from fastapi import Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware
+from app.core.config import settings
+from app.core.metrics import metrics_registry
 
 logger = logging.getLogger("water_harbor.access")
 
@@ -56,8 +58,16 @@ class CorrelationLoggingMiddleware(BaseHTTPMiddleware):
             logger.error(json.dumps(log_data))
             raise
 
-        duration_ms = round((time.perf_counter() - start_time) * 1000, 2)
+        duration_seconds = time.perf_counter() - start_time
+        duration_ms = round(duration_seconds * 1000, 2)
         response.headers["X-Request-ID"] = request_id
+
+        if getattr(settings, "ENABLE_METRICS", True):
+            metrics_registry.record_request(
+                request.method, request.url.path, response.status_code, duration_seconds
+            )
+            if response.status_code == 429:
+                metrics_registry.record_rate_limit("rate_limit_exceeded")
 
         log_data = {
             "timestamp": datetime.now(timezone.utc).isoformat(),
