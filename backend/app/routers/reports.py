@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import List, Optional, Union
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, UploadFile, status
 from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
@@ -22,9 +22,10 @@ from app.core.security import (
 from app.core.storage import StorageBackend, StorageError, generate_photo_key, get_storage
 from app.db.session import get_db
 from app.models.staff_account import StaffAccount
-from app.repositories.report_repository import report_repo
+from app.repositories.report_repository import encode_cursor, report_repo
 from app.schemas.report import (
     ConfirmationResponse,
+    CursorPage,
     IssueReportCreate,
     IssueReportResolve,
     MyConfirmationsResponse,
@@ -181,28 +182,68 @@ def list_my_confirmations(
     )
 
 
-@router.get("", response_model=List[PublicIssueReportResponse])
+@router.get("", response_model=Union[CursorPage, List[PublicIssueReportResponse]])
 def list_reports(
-    status: Optional[str] = Query(
+    response: Response,
+    status_filter: Optional[str] = Query(
         None,
+        alias="status",
         description="Filter reports by status (e.g. reported_unavailable, staff_confirmed_resolved)",
     ),
     water_point_id: Optional[int] = Query(
         None,
         description="Filter reports by water point ID",
     ),
+    cursor: Optional[str] = Query(
+        None,
+        description="Keyset cursor for pagination (timestamp and ID)",
+    ),
     skip: int = Query(0, ge=0, description="Offset for pagination"),
     limit: int = Query(100, ge=1, le=500, description="Limit for pagination"),
+    envelope: Optional[bool] = Query(
+        None,
+        description="If True, return CursorPage envelope with items, next_cursor, has_more.",
+    ),
     db: Session = Depends(get_db),
 ):
-    """Retrieve public issue reports without exposing internal staff-only details."""
-    return report_service.list_reports(
-        db,
-        status_filter=status,
-        water_point_id=water_point_id,
-        skip=skip,
-        limit=limit,
-    )
+    """Retrieve public issue reports with deterministic keyset cursor or offset pagination."""
+    try:
+        if cursor or envelope:
+            items, next_cursor, has_more = report_service.list_reports_cursor(
+                db,
+                status_filter=status_filter,
+                water_point_id=water_point_id,
+                limit=limit,
+                cursor=cursor,
+            )
+            if next_cursor:
+                response.headers["X-Next-Cursor"] = next_cursor
+            response.headers["X-Has-More"] = "true" if has_more else "false"
+
+            if envelope:
+                return CursorPage(items=items, next_cursor=next_cursor, has_more=has_more)
+            return items
+
+        # Standard offset-based pagination (backward-compatible)
+        items = report_service.list_reports(
+            db,
+            status_filter=status_filter,
+            water_point_id=water_point_id,
+            skip=skip,
+            limit=limit,
+        )
+        if len(items) == limit and items:
+            last = items[-1]
+            response.headers["X-Next-Cursor"] = encode_cursor(last.reported_at, last.id)
+            response.headers["X-Has-More"] = "true"
+        else:
+            response.headers["X-Has-More"] = "false"
+        return items
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        )
 
 
 @router.get("/{id}", response_model=PublicIssueReportResponse)

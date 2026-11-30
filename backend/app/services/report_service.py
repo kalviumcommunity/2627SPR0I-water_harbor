@@ -17,13 +17,35 @@ class ReportService:
         water_point_id: Optional[int] = None,
         skip: int = 0,
         limit: int = 100,
+        cursor: Optional[str] = None,
+        assigned_staff_id: Optional[int] = None,
     ) -> List[IssueReport]:
         return report_repo.get_all(
             db,
             status_filter=status_filter,
             water_point_id=water_point_id,
+            assigned_staff_id=assigned_staff_id,
             skip=skip,
             limit=limit,
+            cursor=cursor,
+        )
+
+    def list_reports_cursor(
+        self,
+        db: Session,
+        status_filter: Optional[str] = None,
+        water_point_id: Optional[int] = None,
+        limit: int = 50,
+        cursor: Optional[str] = None,
+        assigned_staff_id: Optional[int] = None,
+    ) -> Tuple[List[IssueReport], Optional[str], bool]:
+        return report_repo.get_all_cursor(
+            db,
+            status_filter=status_filter,
+            water_point_id=water_point_id,
+            assigned_staff_id=assigned_staff_id,
+            limit=limit,
+            cursor=cursor,
         )
 
     def get_report_or_404(self, db: Session, report_id: int) -> IssueReport:

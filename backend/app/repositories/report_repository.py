@@ -1,10 +1,38 @@
+import base64
 from datetime import datetime, timezone
 from typing import List, Optional, Tuple
-from sqlalchemy import update
+from sqlalchemy import and_, or_, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 from app.core.config import settings
 from app.models.report import IssueReport, ReportConfirmation, ReportStatus
+
+
+def encode_cursor(dt: datetime, item_id: int) -> str:
+    """Encode (reported_at, id) into a URL-safe cursor string."""
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    raw = f"{dt.isoformat()}|{item_id}"
+    return base64.urlsafe_b64encode(raw.encode("utf-8")).decode("utf-8")
+
+
+def decode_cursor(cursor_str: str) -> Tuple[datetime, int]:
+    """Decode URL-safe or plain cursor string into (reported_at, id)."""
+    try:
+        try:
+            raw = base64.urlsafe_b64decode(cursor_str.encode("utf-8")).decode("utf-8")
+        except Exception:
+            raw = cursor_str
+
+        sep = "|" if "|" in raw else "_"
+        dt_str, id_str = raw.rsplit(sep, 1)
+        item_id = int(id_str)
+        dt = datetime.fromisoformat(dt_str)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt, item_id
+    except Exception as exc:
+        raise ValueError(f"Invalid cursor format: {exc}")
 
 
 class ReportRepository:
@@ -36,17 +64,22 @@ class ReportRepository:
         db: Session,
         status_filter: Optional[str] = None,
         water_point_id: Optional[int] = None,
+        assigned_staff_id: Optional[int] = None,
         skip: int = 0,
         limit: int = 100,
+        cursor: Optional[str] = None,
     ) -> List[IssueReport]:
         """
-        Retrieve issue reports with optional status and water point filtering.
-        Preserves historical reports; orders by reported_at desc.
+        Retrieve issue reports with optional status, water point, assigned staff,
+        and keyset cursor filtering. Orders by (reported_at desc, id desc).
         """
         query = db.query(IssueReport).options(joinedload(IssueReport.assigned_staff))
 
         if water_point_id is not None:
             query = query.filter(IssueReport.water_point_id == water_point_id)
+
+        if assigned_staff_id is not None:
+            query = query.filter(IssueReport.assigned_staff_id == assigned_staff_id)
 
         if status_filter:
             norm = status_filter.strip().lower().replace("-", "_").replace(" ", "_")
@@ -57,7 +90,52 @@ class ReportRepository:
             else:
                 query = query.filter(IssueReport.status == status_filter.strip())
 
-        return query.order_by(IssueReport.reported_at.desc()).offset(skip).limit(limit).all()
+        if cursor:
+            cursor_dt, cursor_id = decode_cursor(cursor)
+            query = query.filter(
+                or_(
+                    IssueReport.reported_at < cursor_dt,
+                    and_(
+                        IssueReport.reported_at == cursor_dt,
+                        IssueReport.id < cursor_id,
+                    ),
+                )
+            )
+
+        query = query.order_by(IssueReport.reported_at.desc(), IssueReport.id.desc())
+        if not cursor and skip > 0:
+            query = query.offset(skip)
+
+        return query.limit(limit).all()
+
+    def get_all_cursor(
+        self,
+        db: Session,
+        status_filter: Optional[str] = None,
+        water_point_id: Optional[int] = None,
+        assigned_staff_id: Optional[int] = None,
+        limit: int = 50,
+        cursor: Optional[str] = None,
+    ) -> Tuple[List[IssueReport], Optional[str], bool]:
+        """
+        Keyset pagination ordering by (reported_at desc, id desc).
+        Fetches limit + 1 records to determine has_more and next_cursor.
+        """
+        reports = self.get_all(
+            db,
+            status_filter=status_filter,
+            water_point_id=water_point_id,
+            assigned_staff_id=assigned_staff_id,
+            limit=limit + 1,
+            cursor=cursor,
+        )
+        has_more = len(reports) > limit
+        items = reports[:limit]
+        next_cursor = None
+        if has_more and items:
+            last_item = items[-1]
+            next_cursor = encode_cursor(last_item.reported_at, last_item.id)
+        return items, next_cursor, has_more
 
     def create(
         self,

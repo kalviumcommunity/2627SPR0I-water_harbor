@@ -94,5 +94,15 @@ class ConfirmationResponse(BaseModel):
             self.confirmations_capped = True
 
 
+class CursorPage(BaseModel):
+    """Keyset / cursor pagination response envelope."""
+    items: List[PublicIssueReportResponse]
+    next_cursor: Optional[str] = None
+    has_more: bool = False
+
+
+PaginatedReportsResponse = CursorPage
+
+
 class MyConfirmationsResponse(BaseModel):
     report_ids: List[int] = []
