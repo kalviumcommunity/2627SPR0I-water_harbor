@@ -20,13 +20,24 @@ from app.core.config import settings
 
 def get_client_ip(request: Request) -> str:
     """
-    Resolve client IP from the direct socket peer.
-    Forwarded headers (X-Forwarded-For) are ignored unless the immediate peer
-    is explicitly listed in TRUSTED_PROXY_IPS.
+    Resolve client IP safely respecting TRUSTED_PROXY_COUNT.
+    If TRUSTED_PROXY_COUNT is 0 (default), all forwarded headers (X-Forwarded-For)
+    are ignored and the direct socket peer IP is returned, preventing header spoofing.
+    If TRUSTED_PROXY_COUNT > 0, the client IP is derived from the X-Forwarded-For
+    header taking only that many trusted proxy hops from the right.
     """
     client_host = request.client.host if request.client and request.client.host else "unknown"
-    trusted_proxies = set(settings.TRUSTED_PROXY_IPS)
 
+    proxy_count = getattr(settings, "TRUSTED_PROXY_COUNT", 0)
+    if proxy_count > 0:
+        forwarded_for = request.headers.get("X-Forwarded-For", "")
+        if forwarded_for:
+            hops = [hop.strip() for hop in forwarded_for.split(",") if hop.strip()]
+            if hops:
+                target_idx = -min(proxy_count, len(hops))
+                return hops[target_idx]
+
+    trusted_proxies = set(getattr(settings, "TRUSTED_PROXY_IPS", []))
     if client_host in trusted_proxies:
         forwarded_for = request.headers.get("X-Forwarded-For", "")
         if forwarded_for:
@@ -147,13 +158,13 @@ def enforce_report_rate_limit(request: Request) -> None:
 def enforce_login_rate_limit(request: Request) -> None:
     """
     Protect staff login against brute-force key attempts.
-    Allows up to 10 attempts per minute per client IP.
+    Configurable via LOGIN_RATE_LIMIT_MAX_REQUESTS and LOGIN_RATE_LIMIT_WINDOW_SECONDS.
     """
     client_ip = get_client_ip(request)
     allowed, retry_after = staff_login_rate_limiter.check_and_record(
         key=f"login:{client_ip}",
-        max_requests=10,
-        window_seconds=60,
+        max_requests=settings.LOGIN_RATE_LIMIT_MAX_REQUESTS,
+        window_seconds=settings.LOGIN_RATE_LIMIT_WINDOW_SECONDS,
     )
     if not allowed:
         raise HTTPException(

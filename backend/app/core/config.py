@@ -55,6 +55,12 @@ class Settings(BaseSettings):
     REPORT_RATE_LIMIT_MAX_REQUESTS: int = 5
     REPORT_RATE_LIMIT_WINDOW_SECONDS: int = 60
     TRUSTED_PROXY_IPS: List[str] = []
+    # Reverse proxy hop count (BL-1.3a): 0 ignores X-Forwarded-For; 1+ trusts that many hops from the right
+    TRUSTED_PROXY_COUNT: int = 0
+
+    # Staff Login Rate Limiting (BL-1.3a)
+    LOGIN_RATE_LIMIT_MAX_REQUESTS: int = 10
+    LOGIN_RATE_LIMIT_WINDOW_SECONDS: int = 60
 
     # Anonymous "I've noticed this too" confirmations (per client IP; IP is never stored)
     CONFIRMATION_RATE_LIMIT_MAX_REQUESTS: int = 20
