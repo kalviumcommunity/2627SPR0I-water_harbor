@@ -270,7 +270,12 @@ def confirm_report(
     count, _ = report_service.confirm_report(db, report_id=id, participant_hash=participant_hash)
     if is_new:
         set_participant_cookie(response, request, token)
-    return ConfirmationResponse(report_id=id, confirmation_count=count, confirmed=True)
+    return ConfirmationResponse(
+        report_id=id,
+        confirmation_count=count,
+        confirmed=True,
+        confirmations_capped=(count >= 5),
+    )
 
 
 @router.post("/{id}/claim", response_model=StaffIssueReportResponse)

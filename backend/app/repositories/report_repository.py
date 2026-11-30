@@ -3,6 +3,7 @@ from typing import List, Optional, Tuple
 from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
+from app.core.config import settings
 from app.models.report import IssueReport, ReportConfirmation, ReportStatus
 
 
@@ -123,23 +124,42 @@ class ReportRepository:
         - "duplicate": participant already confirmed this report
         - "inactive": report was concurrently resolved or does not exist
         """
-        confirmation = ReportConfirmation(
-            report_id=report_id,
-            participant_hash=participant_hash,
+        existing = (
+            db.query(ReportConfirmation.id)
+            .filter(
+                ReportConfirmation.report_id == report_id,
+                ReportConfirmation.participant_hash == participant_hash,
+            )
+            .first()
         )
-        db.add(confirmation)
-        try:
-            db.flush()
-        except IntegrityError as exc:
-            db.rollback()
-            diag = getattr(getattr(exc, "orig", None), "diag", None)
-            constraint_name = getattr(diag, "constraint_name", None)
-            if constraint_name == "uq_report_confirmation_participant" or (
-                "uq_report_confirmation_participant" in str(getattr(exc, "orig", exc))
-            ):
-                report = self.get_by_id(db, report_id)
-                return "duplicate", report.confirmation_count if report else 0
-            raise
+        if existing:
+            report = self.get_by_id(db, report_id)
+            return "duplicate", report.confirmation_count if report else 0
+
+        max_stored = getattr(settings, "CONFIRMATIONS_MAX_STORED_PER_REPORT", 5)
+        stored_count = (
+            db.query(ReportConfirmation)
+            .filter(ReportConfirmation.report_id == report_id)
+            .count()
+        )
+        if stored_count < max_stored:
+            confirmation = ReportConfirmation(
+                report_id=report_id,
+                participant_hash=participant_hash,
+            )
+            db.add(confirmation)
+            try:
+                db.flush()
+            except IntegrityError as exc:
+                db.rollback()
+                diag = getattr(getattr(exc, "orig", None), "diag", None)
+                constraint_name = getattr(diag, "constraint_name", None)
+                if constraint_name == "uq_report_confirmation_participant" or (
+                    "uq_report_confirmation_participant" in str(getattr(exc, "orig", exc))
+                ):
+                    report = self.get_by_id(db, report_id)
+                    return "duplicate", report.confirmation_count if report else 0
+                raise
 
         stmt = (
             update(IssueReport)

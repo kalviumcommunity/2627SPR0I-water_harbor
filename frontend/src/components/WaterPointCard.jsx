@@ -98,7 +98,9 @@ export function WaterPointCard({
               </span>
               {activeReport.confirmation_count > 0 && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white text-[#B91C1C] border border-[#F8C9C9]">
-                  {activeReport.confirmation_count} noticed
+                  {activeReport.confirmations_capped || activeReport.confirmation_count >= 5
+                    ? '5+ noticed'
+                    : `${activeReport.confirmation_count} noticed`}
                 </span>
               )}
             </div>

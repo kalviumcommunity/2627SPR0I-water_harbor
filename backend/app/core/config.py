@@ -73,6 +73,7 @@ class Settings(BaseSettings):
     # Anonymous "I've noticed this too" confirmations (per client IP; IP is never stored)
     CONFIRMATION_RATE_LIMIT_MAX_REQUESTS: int = 20
     CONFIRMATION_RATE_LIMIT_WINDOW_SECONDS: int = 60
+    CONFIRMATIONS_MAX_STORED_PER_REPORT: int = 5
     PARTICIPANT_COOKIE_NAME: str = "wh_participant"
     PARTICIPANT_COOKIE_MAX_AGE_DAYS: int = 180
 

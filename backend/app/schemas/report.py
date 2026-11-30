@@ -29,10 +29,15 @@ class PublicIssueReportResponse(BaseModel):
     reported_at: datetime
     resolved_at: Optional[datetime] = None
     confirmation_count: int = 0
+    confirmations_capped: bool = False
     # Internal storage key: used only to expose boolean has_photo publicly
     photo_key: Optional[str] = Field(None, exclude=True)
 
     model_config = ConfigDict(from_attributes=True)
+
+    def model_post_init(self, __context) -> None:
+        if self.confirmation_count >= 5:
+            self.confirmations_capped = True
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -82,6 +87,11 @@ class ConfirmationResponse(BaseModel):
     report_id: int
     confirmation_count: int
     confirmed: bool = True
+    confirmations_capped: bool = False
+
+    def model_post_init(self, __context) -> None:
+        if self.confirmation_count >= 5:
+            self.confirmations_capped = True
 
 
 class MyConfirmationsResponse(BaseModel):
