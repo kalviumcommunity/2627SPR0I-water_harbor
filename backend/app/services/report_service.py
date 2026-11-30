@@ -19,12 +19,14 @@ class ReportService:
         limit: int = 100,
         cursor: Optional[str] = None,
         assigned_staff_id: Optional[int] = None,
+        unassigned_only: bool = False,
     ) -> List[IssueReport]:
         return report_repo.get_all(
             db,
             status_filter=status_filter,
             water_point_id=water_point_id,
             assigned_staff_id=assigned_staff_id,
+            unassigned_only=unassigned_only,
             skip=skip,
             limit=limit,
             cursor=cursor,
@@ -38,12 +40,14 @@ class ReportService:
         limit: int = 50,
         cursor: Optional[str] = None,
         assigned_staff_id: Optional[int] = None,
+        unassigned_only: bool = False,
     ) -> Tuple[List[IssueReport], Optional[str], bool]:
         return report_repo.get_all_cursor(
             db,
             status_filter=status_filter,
             water_point_id=water_point_id,
             assigned_staff_id=assigned_staff_id,
+            unassigned_only=unassigned_only,
             limit=limit,
             cursor=cursor,
         )

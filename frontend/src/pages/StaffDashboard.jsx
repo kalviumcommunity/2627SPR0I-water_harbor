@@ -81,6 +81,7 @@ export function StaffDashboard() {
   const [claimingId, setClaimingId] = useState(null);
   const [selectedReport, setSelectedReport] = useState(null);
   const [isResolving, setIsResolving] = useState(false);
+  const [assignmentFilter, setAssignmentFilter] = useState('all'); // 'all' | 'me' | 'unassigned'
 
   const waterPointsMap = useMemo(() => {
     const map = new Map();
@@ -93,6 +94,26 @@ export function StaffDashboard() {
       .filter((r) => r.status === 'reported_unavailable')
       .sort((a, b) => new Date(a.reported_at).getTime() - new Date(b.reported_at).getTime());
   }, [reports]);
+
+  const filteredUnresolvedQueue = useMemo(() => {
+    return unresolvedQueue.filter((report) => {
+      if (assignmentFilter === 'me') {
+        return report.assigned_staff_id === staffId;
+      }
+      if (assignmentFilter === 'unassigned') {
+        return !report.assigned_staff_id;
+      }
+      return true;
+    });
+  }, [unresolvedQueue, assignmentFilter, staffId]);
+
+  const myAssignedCount = useMemo(() => {
+    return unresolvedQueue.filter((r) => r.assigned_staff_id === staffId).length;
+  }, [unresolvedQueue, staffId]);
+
+  const unassignedCount = useMemo(() => {
+    return unresolvedQueue.filter((r) => !r.assigned_staff_id).length;
+  }, [unresolvedQueue]);
 
   const completedLog = useMemo(() => {
     return reports
@@ -402,7 +423,7 @@ export function StaffDashboard() {
               <>
                 {/* ── Unresolved Reports Queue ───────────────────────────── */}
                 <section aria-label="Unresolved Reports Queue" className="space-y-4">
-                  <div className="flex items-center justify-between gap-3 border-b border-[#DFE6F0] pb-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#DFE6F0] pb-3">
                     <div>
                       <h2 className="text-base sm:text-lg font-bold font-heading text-[#102454]">
                         Needs Attention
@@ -412,10 +433,48 @@ export function StaffDashboard() {
                       </p>
                     </div>
 
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#FDF2F2] text-[#D94B4B] border border-[#F9D3D3]">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#D94B4B]" />
-                      {unresolvedQueue.length} Pending
-                    </span>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <div className="inline-flex rounded-lg border border-[#DFE6F0] p-0.5 bg-[#F8FAFC]">
+                        <button
+                          type="button"
+                          onClick={() => setAssignmentFilter('all')}
+                          className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
+                            assignmentFilter === 'all'
+                              ? 'bg-[#102454] text-white shadow-xs'
+                              : 'text-[#5A6B87] hover:text-[#102454]'
+                          }`}
+                        >
+                          All ({unresolvedQueue.length})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setAssignmentFilter('me')}
+                          className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
+                            assignmentFilter === 'me'
+                              ? 'bg-[#102454] text-white shadow-xs'
+                              : 'text-[#5A6B87] hover:text-[#102454]'
+                          }`}
+                        >
+                          Assigned to me ({myAssignedCount})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setAssignmentFilter('unassigned')}
+                          className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
+                            assignmentFilter === 'unassigned'
+                              ? 'bg-[#102454] text-white shadow-xs'
+                              : 'text-[#5A6B87] hover:text-[#102454]'
+                          }`}
+                        >
+                          Unassigned ({unassignedCount})
+                        </button>
+                      </div>
+
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#FDF2F2] text-[#D94B4B] border border-[#F9D3D3]">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#D94B4B]" />
+                        {unresolvedQueue.length} Pending
+                      </span>
+                    </div>
                   </div>
 
                   {unresolvedQueue.length === 0 ? (
@@ -430,9 +489,15 @@ export function StaffDashboard() {
                         Zero open notices reported by students or technicians. Good work!
                       </p>
                     </div>
+                  ) : filteredUnresolvedQueue.length === 0 ? (
+                    <div className="bg-white border border-[#DFE6F0] rounded-xl p-8 text-center shadow-xs">
+                      <p className="text-sm text-[#5A6B87]">
+                        No unresolved reports matching current filter (&ldquo;{assignmentFilter}&rdquo;).
+                      </p>
+                    </div>
                   ) : (
                     <div className="space-y-3">
-                      {unresolvedQueue.map((report) => {
+                      {filteredUnresolvedQueue.map((report) => {
                         const wp = waterPointsMap.get(report.water_point_id);
                         const assignedName = report.assigned_staff?.display_name;
                         const isAssignedToMe =

@@ -117,16 +117,41 @@ def list_staff_reports(
         None,
         description="Filter reports by water point ID",
     ),
+    assigned: Optional[str] = Query(
+        None,
+        description="Filter reports by assignment ('me', 'unassigned', or numeric staff ID)",
+    ),
     skip: int = Query(0, ge=0, description="Offset for pagination"),
     limit: int = Query(100, ge=1, le=500, description="Limit for pagination"),
-    _staff: StaffAccount = Depends(require_staff_session),
+    staff: StaffAccount = Depends(require_staff_session),
     db: Session = Depends(get_db),
 ):
     """Retrieve full issue reports including staff-only fields for authenticated staff."""
+    assigned_staff_id: Optional[int] = None
+    unassigned_only: bool = False
+    if assigned:
+        norm = assigned.strip().lower()
+        if norm == "me":
+            assigned_staff_id = staff.id
+        elif norm == "unassigned":
+            unassigned_only = True
+        elif norm in ("all", "*"):
+            pass
+        else:
+            try:
+                assigned_staff_id = int(norm)
+            except ValueError:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Invalid assigned filter value. Allowed: 'me', 'unassigned', or numeric staff ID.",
+                )
+
     return report_service.list_reports(
         db,
         status_filter=status_filter,
         water_point_id=water_point_id,
+        assigned_staff_id=assigned_staff_id,
+        unassigned_only=unassigned_only,
         skip=skip,
         limit=limit,
     )

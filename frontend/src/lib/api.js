@@ -190,17 +190,30 @@ export async function staffLogout(client = apiClient) {
   return res.data;
 }
 
-export async function fetchStaffReports() {
+export async function fetchStaffReports({ status, assigned, waterPointId } = {}) {
+  const baseParams = {};
+  if (waterPointId) baseParams.water_point_id = waterPointId;
+  if (assigned) baseParams.assigned = assigned;
+
+  if (status) {
+    return fetchAllPages(async ({ skip, limit }) => {
+      const res = await apiClient.get('/api/staff/reports', {
+        params: { ...baseParams, status, skip, limit },
+      });
+      return res.data;
+    });
+  }
+
   const [unresolved, resolved] = await Promise.all([
     fetchAllPages(async ({ skip, limit }) => {
       const res = await apiClient.get('/api/staff/reports', {
-        params: { status: 'reported_unavailable', skip, limit },
+        params: { ...baseParams, status: 'reported_unavailable', skip, limit },
       });
       return res.data;
     }),
     apiClient
       .get('/api/staff/reports', {
-        params: { status: 'staff_confirmed_resolved', limit: 100 },
+        params: { ...baseParams, status: 'staff_confirmed_resolved', limit: 100 },
       })
       .then((res) => res.data),
   ]);

@@ -65,20 +65,23 @@ class ReportRepository:
         status_filter: Optional[str] = None,
         water_point_id: Optional[int] = None,
         assigned_staff_id: Optional[int] = None,
+        unassigned_only: bool = False,
         skip: int = 0,
         limit: int = 100,
         cursor: Optional[str] = None,
     ) -> List[IssueReport]:
         """
         Retrieve issue reports with optional status, water point, assigned staff,
-        and keyset cursor filtering. Orders by (reported_at desc, id desc).
+        unassigned filter, and keyset cursor filtering. Orders by (reported_at desc, id desc).
         """
         query = db.query(IssueReport).options(joinedload(IssueReport.assigned_staff))
 
         if water_point_id is not None:
             query = query.filter(IssueReport.water_point_id == water_point_id)
 
-        if assigned_staff_id is not None:
+        if unassigned_only:
+            query = query.filter(IssueReport.assigned_staff_id.is_(None))
+        elif assigned_staff_id is not None:
             query = query.filter(IssueReport.assigned_staff_id == assigned_staff_id)
 
         if status_filter:
@@ -114,6 +117,7 @@ class ReportRepository:
         status_filter: Optional[str] = None,
         water_point_id: Optional[int] = None,
         assigned_staff_id: Optional[int] = None,
+        unassigned_only: bool = False,
         limit: int = 50,
         cursor: Optional[str] = None,
     ) -> Tuple[List[IssueReport], Optional[str], bool]:
@@ -126,6 +130,7 @@ class ReportRepository:
             status_filter=status_filter,
             water_point_id=water_point_id,
             assigned_staff_id=assigned_staff_id,
+            unassigned_only=unassigned_only,
             limit=limit + 1,
             cursor=cursor,
         )
