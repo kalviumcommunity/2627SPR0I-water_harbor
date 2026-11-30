@@ -2,6 +2,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, UploadFile, status
 from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
+from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import FormData, UploadFile as StarletteUploadFile
 from app.core.config import settings
 from sqlalchemy.orm import Session
@@ -134,7 +135,7 @@ async def submit_report(
             photo_key = generate_photo_key(processed.extension)
             photo_content_type = processed.content_type
             try:
-                storage.save(photo_key, processed.data, processed.content_type)
+                await run_in_threadpool(storage.save, photo_key, processed.data, processed.content_type)
             except StorageError:
                 raise HTTPException(
                     status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -142,7 +143,8 @@ async def submit_report(
                 )
 
         try:
-            created = report_service.create_issue_report(
+            created = await run_in_threadpool(
+                report_service.create_issue_report,
                 db,
                 report_in,
                 photo_key=photo_key,
@@ -155,7 +157,7 @@ async def submit_report(
             return created
         except Exception:
             if photo_key is not None:
-                storage.delete(photo_key)
+                await run_in_threadpool(storage.delete, photo_key)
             raise
     finally:
         if form is not None:

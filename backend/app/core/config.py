@@ -77,6 +77,8 @@ class Settings(BaseSettings):
     PHOTO_MAX_BYTES: int = 5 * 1024 * 1024
     REPORT_MAX_BODY_BYTES: int = 5 * 1024 * 1024 + 256 * 1024
     PHOTO_MAX_PIXELS: int = 40_000_000
+    # Maximum concurrent photo decode/re-encode operations (BL-2.3)
+    PHOTO_DECODE_CONCURRENCY: int = 4
     # Storage backend: "local" (development only) or "s3" (S3-compatible object storage,
     # e.g. Cloudflare R2 / AWS S3 / Backblaze B2). Production must use "s3".
     STORAGE_BACKEND: Literal["local", "s3"] = "local"

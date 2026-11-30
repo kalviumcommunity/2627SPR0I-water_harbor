@@ -9,10 +9,13 @@ Validation and sanitisation of uploaded report photos.
   requires the detected format to match the declared MIME type.
 - Re-encodes the image, stripping EXIF/GPS and other metadata.
 """
+import asyncio
 import io
 from dataclasses import dataclass
+from typing import Optional
 
 from fastapi import HTTPException, UploadFile, status
+from starlette.concurrency import run_in_threadpool
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from app.core.config import settings
@@ -24,6 +27,16 @@ ALLOWED_PHOTO_TYPES = {
 }
 
 _CHUNK_SIZE = 64 * 1024
+_photo_semaphore: Optional[asyncio.Semaphore] = None
+
+
+def get_photo_decode_semaphore() -> asyncio.Semaphore:
+    """Lazy initialize photo decode semaphore with PHOTO_DECODE_CONCURRENCY limit (BL-2.3)."""
+    global _photo_semaphore
+    if _photo_semaphore is None:
+        concurrency = getattr(settings, "PHOTO_DECODE_CONCURRENCY", 4)
+        _photo_semaphore = asyncio.Semaphore(concurrency)
+    return _photo_semaphore
 
 
 @dataclass
@@ -132,4 +145,6 @@ async def validate_and_process_upload(upload: UploadFile) -> ProcessedPhoto:
     if not settings.PHOTO_UPLOADS_ENABLED:
         raise _reject("Photo uploads are currently disabled.", status.HTTP_403_FORBIDDEN)
     raw = await read_limited(upload, settings.PHOTO_MAX_BYTES)
-    return process_photo_bytes(raw, upload.content_type or "")
+    semaphore = get_photo_decode_semaphore()
+    async with semaphore:
+        return await run_in_threadpool(process_photo_bytes, raw, upload.content_type or "")
