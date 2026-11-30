@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import React from 'react';
 import StatusBadge from '../../src/components/common/StatusBadge';
 import { REPORT_STATUS, DISPLAY_STATUS } from '../../src/utils/constants';
 

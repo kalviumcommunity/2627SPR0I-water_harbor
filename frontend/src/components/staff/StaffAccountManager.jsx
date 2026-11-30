@@ -34,8 +34,26 @@ export function StaffAccountManager({ currentStaffId }) {
   }, []);
 
   useEffect(() => {
-    loadAccounts();
-  }, [loadAccounts]);
+    let cancelled = false;
+    async function init() {
+      try {
+        const data = await fetchStaffAccounts();
+        if (!cancelled) {
+          setAccounts(data);
+          setLoading(false);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err?.response?.data?.detail || 'Failed to load staff accounts.');
+          setLoading(false);
+        }
+      }
+    }
+    init();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleCreate = async (e) => {
     e.preventDefault();

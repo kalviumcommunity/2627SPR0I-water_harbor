@@ -4,6 +4,31 @@ import { MapPin, Clock, Wrench, ThumbsUp, Check, Camera } from 'lucide-react';
 import { formatRelativeTime, getReportAgeingTier } from '../utils/formatTime';
 import { formatWaterPointType, formatLocationPath } from '../lib/locationFilters';
 
+function getCardStatusMeta(serverStatus, activeReport, recentResolvedReport) {
+  if (serverStatus === 'reported_unavailable' || activeReport) {
+    return {
+      computedStatus: 'reported_unavailable',
+      statusLabel: 'Reported unavailable',
+      badgeStyle: 'bg-[#FDF2F2] text-[#B91C1C] border-[#F8C9C9]',
+      dotColor: 'bg-[#D94B4B]',
+    };
+  }
+  if (serverStatus === 'staff_confirmed_resolved' || recentResolvedReport) {
+    return {
+      computedStatus: 'staff_confirmed_resolved',
+      statusLabel: 'Staff-confirmed resolved',
+      badgeStyle: 'bg-[#EBF6EE] text-[#15803D] border-[#C6E7CF]',
+      dotColor: 'bg-[#2F8A57]',
+    };
+  }
+  return {
+    computedStatus: 'operational',
+    statusLabel: 'Operational',
+    badgeStyle: 'bg-[#F8FAFC] text-[#475569] border-[#DFE6F0]',
+    dotColor: 'bg-[#8C9CB3]',
+  };
+}
+
 /**
  * Refined WaterPointCard Component:
  * - High scannability and clean visual hierarchy
@@ -21,27 +46,11 @@ export function WaterPointCard({
   const [confirming, setConfirming] = useState(false);
 
   const serverStatus = waterPoint?.current_status;
-  let computedStatus = 'operational';
-  let statusLabel = 'Operational';
-  let badgeStyle = 'bg-[#F8FAFC] text-[#475569] border-[#DFE6F0]';
-  let dotColor = 'bg-[#8C9CB3]';
-
-  if (serverStatus === 'reported_unavailable' || activeReport) {
-    computedStatus = 'reported_unavailable';
-    statusLabel = 'Reported unavailable';
-    badgeStyle = 'bg-[#FDF2F2] text-[#B91C1C] border-[#F8C9C9]';
-    dotColor = 'bg-[#D94B4B]';
-  } else if (serverStatus === 'staff_confirmed_resolved' || recentResolvedReport) {
-    computedStatus = 'staff_confirmed_resolved';
-    statusLabel = 'Staff-confirmed resolved';
-    badgeStyle = 'bg-[#EBF6EE] text-[#15803D] border-[#C6E7CF]';
-    dotColor = 'bg-[#2F8A57]';
-  } else {
-    computedStatus = 'operational';
-    statusLabel = 'Operational';
-    badgeStyle = 'bg-[#F8FAFC] text-[#475569] border-[#DFE6F0]';
-    dotColor = 'bg-[#8C9CB3]';
-  }
+  const { computedStatus, statusLabel, badgeStyle, dotColor } = getCardStatusMeta(
+    serverStatus,
+    activeReport,
+    recentResolvedReport
+  );
 
   const locationPathLabel = formatLocationPath(waterPoint);
   const typeLabel = formatWaterPointType(waterPoint.type);

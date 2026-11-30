@@ -1,6 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import React from 'react';
 import { IssueReportModal } from '../../src/components/reports/IssueReportModal';
 
 describe('ReportForm / IssueReportModal component (BL-4.7b)', () => {

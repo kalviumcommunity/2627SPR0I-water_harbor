@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import Alert from '../common/Alert';
-import { validateLoginForm } from '../../utils/validators';
 
 export function StaffLoginForm({ onLogin }) {
   const [identifier, setIdentifier] = useState('');

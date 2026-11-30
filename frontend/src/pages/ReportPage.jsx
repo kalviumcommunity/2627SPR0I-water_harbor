@@ -29,7 +29,8 @@ export function ReportPage() {
 
   const prefilledWpId = waterPointId || searchParams.get('wp') || '';
 
-  const [selectedWpId, setSelectedWpId] = useState('');
+  const [userSelectedWpId, setUserSelectedWpId] = useState(null);
+  const selectedWpId = userSelectedWpId ?? (prefilledWpId ? String(prefilledWpId) : '');
   const [description, setDescription] = useState('');
   const [selectedChip, setSelectedChip] = useState('');
   const [photoFile, setPhotoFile] = useState(null);
@@ -37,12 +38,6 @@ export function ReportPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const fileInputRef = useRef(null);
-
-  useEffect(() => {
-    if (prefilledWpId) {
-      setSelectedWpId(String(prefilledWpId));
-    }
-  }, [prefilledWpId]);
 
   useEffect(() => {
     return () => {
@@ -54,7 +49,6 @@ export function ReportPage() {
 
   const effectiveWpId =
     selectedWpId ||
-    prefilledWpId ||
     (activeWaterPoints.length > 0 ? String(activeWaterPoints[0].id) : '');
 
   const handleChipClick = (preset) => {
@@ -259,7 +253,7 @@ export function ReportPage() {
                 id="waterpoint-select"
                 value={effectiveWpId}
                 onChange={(e) => {
-                  setSelectedWpId(e.target.value);
+                  setUserSelectedWpId(e.target.value);
                   setFeedback(null);
                 }}
                 className="w-full px-3 py-2 bg-white text-[#102454] border border-[#DFE6F0] rounded-lg text-xs sm:text-sm font-medium focus:border-[#102454] focus:ring-1 focus:ring-[#102454] cursor-pointer"
