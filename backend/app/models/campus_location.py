@@ -121,6 +121,11 @@ class CampusLocation(Base):
         back_populates="campus_location",
     )
 
+    @property
+    def version_tag(self) -> str:
+        """BL-2.9: ISO timestamp version tag for optimistic concurrency control."""
+        return self.updated_at.isoformat() if self.updated_at else ""
+
     __table_args__ = (
         # Sibling names must be unique (case-insensitive) under the same parent.
         Index(

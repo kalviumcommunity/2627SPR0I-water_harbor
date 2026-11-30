@@ -406,8 +406,8 @@ export function AppProvider({ children }) {
     return created;
   };
 
-  const updateCampusLocationAction = async (locationId, payload) => {
-    const updated = await apiUpdateCampusLocation(locationId, payload);
+  const updateCampusLocationAction = async (locationId, payload, ifMatch = null) => {
+    const updated = await apiUpdateCampusLocation(locationId, payload, ifMatch);
     await loadData({ silent: true, notifyOnError: false, force: true });
     showToast(`Location "${updated.name}" updated.`, 'success');
     return updated;

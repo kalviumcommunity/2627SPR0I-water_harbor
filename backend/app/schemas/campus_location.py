@@ -74,8 +74,18 @@ class CampusLocationResponse(BaseModel):
     is_active: bool
     created_at: datetime
     updated_at: datetime
+    version: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+    @field_validator("version", mode="before")
+    @classmethod
+    def default_version(cls, v, info):
+        return v
+
+    def model_post_init(self, __context) -> None:
+        if not self.version and self.updated_at:
+            self.version = self.updated_at.isoformat()
 
 
 class LocationPathItem(BaseModel):

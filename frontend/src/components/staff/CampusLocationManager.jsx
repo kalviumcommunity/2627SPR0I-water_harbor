@@ -25,6 +25,7 @@ export function CampusLocationManager({
 }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState(null);
+  const [editingVersion, setEditingVersion] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [togglingId, setTogglingId] = useState(null);
   const [formError, setFormError] = useState('');
@@ -62,6 +63,7 @@ export function CampusLocationManager({
 
   const startEdit = (loc) => {
     setEditingId(loc.id);
+    setEditingVersion(loc.version || loc.updated_at || null);
     setFormError('');
     setForm({
       name: loc.name,
@@ -75,6 +77,7 @@ export function CampusLocationManager({
 
   const cancelEdit = () => {
     setEditingId(null);
+    setEditingVersion(null);
     setForm(EMPTY_FORM);
     setFormError('');
   };
@@ -103,13 +106,17 @@ export function CampusLocationManager({
 
     try {
       if (editingId) {
-        await onUpdateLocation(editingId, payload);
+        await onUpdateLocation(editingId, payload, editingVersion);
       } else {
         await onCreateLocation(payload);
       }
       cancelEdit();
     } catch (err) {
-      setFormError(formatBackendError(err, 'submit'));
+      if (err?.response?.status === 412) {
+        setFormError('Conflict: This location was modified concurrently by another user. Please refresh and retry.');
+      } else {
+        setFormError(formatBackendError(err, 'submit'));
+      }
     } finally {
       setSubmitting(false);
     }
@@ -119,9 +126,13 @@ export function CampusLocationManager({
     setTogglingId(loc.id);
     setFormError('');
     try {
-      await onUpdateLocation(loc.id, { is_active: !loc.is_active });
+      await onUpdateLocation(loc.id, { is_active: !loc.is_active }, loc.version || loc.updated_at);
     } catch (err) {
-      setFormError(formatBackendError(err, 'submit'));
+      if (err?.response?.status === 412) {
+        setFormError('Conflict: This location was modified concurrently by another user. Please refresh and retry.');
+      } else {
+        setFormError(formatBackendError(err, 'submit'));
+      }
     } finally {
       setTogglingId(null);
     }

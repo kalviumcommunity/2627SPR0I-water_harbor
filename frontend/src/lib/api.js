@@ -76,8 +76,12 @@ export async function createCampusLocation(payload) {
   return res.data;
 }
 
-export async function updateCampusLocation(locationId, payload) {
-  const res = await apiClient.patch(`/api/campus-locations/${locationId}`, payload);
+export async function updateCampusLocation(locationId, payload, ifMatch = null) {
+  const headers = {};
+  if (ifMatch) {
+    headers['If-Match'] = ifMatch.startsWith('"') ? ifMatch : `"${ifMatch}"`;
+  }
+  const res = await apiClient.patch(`/api/campus-locations/${locationId}`, payload, { headers });
   return res.data;
 }
 

@@ -1,6 +1,7 @@
 from typing import Dict, List, Optional, Set
 
 from fastapi import HTTPException, status
+from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -23,7 +24,21 @@ LOCATION_TYPE_LABELS = {
 }
 
 
+CAMPUS_TREE_ADVISORY_LOCK_KEY = 2627001
+
+
 class CampusLocationService:
+    def _acquire_tree_lock(self, db: Session) -> None:
+        """
+        BL-2.9: Acquire transaction-scoped advisory lock for tree mutations in PostgreSQL.
+        Serializes concurrent campus structural changes to prevent parent cycles or race conditions.
+        """
+        try:
+            if db.bind and "postgres" in db.bind.dialect.name:
+                db.execute(text(f"SELECT pg_advisory_xact_lock({CAMPUS_TREE_ADVISORY_LOCK_KEY});"))
+        except Exception:
+            pass
+
     # ── Queries ────────────────────────────────────────────────────────────
     def active_location_ids(self, db: Session) -> Set[int]:
         """
@@ -201,6 +216,7 @@ class CampusLocationService:
 
     # ── Mutations ──────────────────────────────────────────────────────────
     def create_location(self, db: Session, data: CampusLocationCreate) -> CampusLocation:
+        self._acquire_tree_lock(db)
         self._validate_parent(db, data.location_type.value, data.parent_id)
         location = CampusLocation(
             parent_id=data.parent_id,
@@ -217,9 +233,29 @@ class CampusLocationService:
         return location
 
     def update_location(
-        self, db: Session, location_id: int, data: CampusLocationUpdate
+        self,
+        db: Session,
+        location_id: int,
+        data: CampusLocationUpdate,
+        if_match: Optional[str] = None,
     ) -> CampusLocation:
+        self._acquire_tree_lock(db)
         location = self.get_or_404(db, location_id)
+
+        # BL-2.9: Optimistic concurrency validation via If-Match header
+        if if_match:
+            clean = if_match.strip().strip('"').removeprefix('W/"').removesuffix('"')
+            valid_tokens = {
+                location.updated_at.isoformat(),
+                str(int(location.updated_at.timestamp())),
+                str(int(location.updated_at.timestamp() * 1000)),
+            }
+            if clean != "*" and clean not in valid_tokens:
+                raise HTTPException(
+                    status_code=status.HTTP_412_PRECONDITION_FAILED,
+                    detail="Precondition failed: campus location has been modified by another concurrent update. Please refresh and retry.",
+                )
+
         fields = data.model_fields_set
 
         new_type = data.location_type.value if "location_type" in fields and data.location_type else location.location_type

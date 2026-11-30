@@ -1,6 +1,6 @@
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Header, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.security import (
@@ -45,31 +45,43 @@ def list_campus_locations(
 @router.get("/{id}", response_model=CampusLocationResponse)
 def get_campus_location(
     id: int,
+    response: Response,
     staff: Optional[StaffAccount] = Depends(get_optional_staff_session),
     db: Session = Depends(get_db),
 ):
-    """Retrieve a single campus location node by ID."""
-    return campus_location_service.get_or_404(
+    """Retrieve a single campus location node by ID with ETag header."""
+    loc = campus_location_service.get_or_404(
         db, location_id=id, include_inactive=staff is not None
     )
+    response.headers["ETag"] = f'"{loc.updated_at.isoformat()}"'
+    return loc
 
 
 @router.post("", response_model=CampusLocationResponse, status_code=status.HTTP_201_CREATED)
 def create_campus_location(
     location_in: CampusLocationCreate,
+    response: Response,
     _staff: StaffAccount = Depends(require_admin_staff),
     db: Session = Depends(get_db),
 ):
     """Create a campus location node (admin role + CSRF required)."""
-    return campus_location_service.create_location(db, location_in)
+    created = campus_location_service.create_location(db, location_in)
+    response.headers["ETag"] = f'"{created.updated_at.isoformat()}"'
+    return created
 
 
 @router.patch("/{id}", response_model=CampusLocationResponse)
 def update_campus_location(
     id: int,
     location_in: CampusLocationUpdate,
+    response: Response,
+    if_match: Optional[str] = Header(None),
     _staff: StaffAccount = Depends(require_admin_staff),
     db: Session = Depends(get_db),
 ):
-    """Edit or activate/deactivate a campus location node (admin role + CSRF required)."""
-    return campus_location_service.update_location(db, location_id=id, data=location_in)
+    """Edit or activate/deactivate a campus location node (admin role + CSRF + optional If-Match required)."""
+    updated = campus_location_service.update_location(
+        db, location_id=id, data=location_in, if_match=if_match
+    )
+    response.headers["ETag"] = f'"{updated.updated_at.isoformat()}"'
+    return updated
