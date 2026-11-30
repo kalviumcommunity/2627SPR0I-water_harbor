@@ -82,34 +82,49 @@ class ConcurrencyHarness:
     ) -> List[ConcurrencyWorkerResult]:
         """
         Execute client_fn across num_workers TestClients in parallel, synchronized on barrier.
+        Ensures each request receives an isolated database session.
         """
+        from app.database import get_db
         from app.main import app
 
-        barrier = threading.Barrier(num_workers)
-        results: List[ConcurrencyWorkerResult] = []
-        lock = threading.Lock()
-
-        def _target(worker_idx: int):
-            client = TestClient(app, cookies=cookies)
+        def concurrent_get_db():
+            session = self.session_factory()
             try:
-                barrier.wait(timeout=timeout)
-                res = client_fn(worker_idx, client)
-                with lock:
-                    results.append(ConcurrencyWorkerResult(worker_idx, value=res))
-            except Exception as exc:
-                with lock:
-                    results.append(ConcurrencyWorkerResult(worker_idx, error=exc))
+                yield session
             finally:
-                client.close()
+                session.close()
 
-        threads = [
-            threading.Thread(target=_target, args=(i,), daemon=True)
-            for i in range(num_workers)
-        ]
-        for t in threads:
-            t.start()
-        for t in threads:
-            t.join(timeout=timeout)
+        old_override = app.dependency_overrides.get(get_db)
+        app.dependency_overrides[get_db] = concurrent_get_db
+        try:
+            barrier = threading.Barrier(num_workers)
+            results: List[ConcurrencyWorkerResult] = []
+            lock = threading.Lock()
 
-        results.sort(key=lambda r: r.index)
-        return results
+            def _target(worker_idx: int):
+                try:
+                    with TestClient(app, cookies=cookies) as client:
+                        barrier.wait(timeout=timeout)
+                        res = client_fn(worker_idx, client)
+                        with lock:
+                            results.append(ConcurrencyWorkerResult(worker_idx, value=res))
+                except Exception as exc:
+                    with lock:
+                        results.append(ConcurrencyWorkerResult(worker_idx, error=exc))
+
+            threads = [
+                threading.Thread(target=_target, args=(i,), daemon=True)
+                for i in range(num_workers)
+            ]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join(timeout=timeout)
+
+            results.sort(key=lambda r: r.index)
+            return results
+        finally:
+            if old_override is not None:
+                app.dependency_overrides[get_db] = old_override
+            else:
+                app.dependency_overrides.pop(get_db, None)
