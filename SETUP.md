@@ -41,23 +41,36 @@ Create a `.env` file in the project root directory based on `.env.example`:
 - `POSTGRES_DB`: PostgreSQL database name (`waterpoint_db`).
 - `DATABASE_URL`: Application database connection string.
 - `TEST_DATABASE_URL`: Dedicated test database connection string (must be separate from `DATABASE_URL`).
+- `DB_POOL_SIZE`: Base connection pool size (default: `10`).
+- `DB_MAX_OVERFLOW`: Max overflow connections (default: `20`).
+- `DB_STATEMENT_TIMEOUT_MS`: Query execution timeout in milliseconds (default: `30000`).
 - `ENVIRONMENT`: Runtime environment (`development`, `test`, or `production`; default: `development`).
-- `SESSION_SECRET_KEY`: Signing key for staff sessions; required in production with at least 32 characters. Development/test can generate an ephemeral key if omitted.
+- `SESSION_SECRET_KEY`: Signing key for staff sessions; required in production with at least 32 characters.
+- `PARTICIPANT_HASH_SECRET`: Dedicated hashing key for student anonymity tokens; must differ from `SESSION_SECRET_KEY`.
 - `SESSION_COOKIE_SECURE`: Automatically enforced as `true` in production; auto-detected from HTTPS in development.
-- `REPORT_RATE_LIMIT_MAX_REQUESTS`: Max anonymous reports allowed per client IP within the window (default: `5`).
-- `REPORT_RATE_LIMIT_WINDOW_SECONDS`: Sliding window duration in seconds for `POST /api/reports` rate limiting (default: `60`).
+- `REPORT_PARTICIPANT_MAX_REQUESTS`: Max reports per student participant cookie per window (default: `5`).
+- `REPORT_IP_MAX_REQUESTS`: Max reports per client IP subnet per window (default: `50`).
+- `CONFIRMATION_RATE_LIMIT_MAX_REQUESTS`: Max confirmation votes per window (default: `20`).
+- `TRUSTED_PROXY_COUNT`: Number of trusted proxy hops (default: `0` for direct traffic; set to `1` behind Nginx/ALB).
+- `ENABLE_METRICS`: Exposes Prometheus `/metrics` endpoint for observability (default: `true`).
+- `SAME_ORIGIN_DEPLOYMENT`: Enables same-origin reverse proxy mode (default: `false`).
+
+> [!TIP]
+> **Database Connection Budgeting Rule (BL-2.4):**
+> Ensure `workers * (DB_POOL_SIZE + DB_MAX_OVERFLOW) <= Postgres max_connections`. With 2 uvicorn workers, `2 * (10 + 20) = 60 connections`, well within PostgreSQL's default `100` connection limit.
 
 ### Backend Configuration (`backend/.env`)
 Create a `.env` file in `backend/` based on `backend/.env.example`:
 - `DATABASE_URL`: Connection string for PostgreSQL (e.g., `postgresql+psycopg://postgres:postgres@localhost:5432/waterpoint_db`).
-- `TEST_DATABASE_URL`: Connection string for integration tests (e.g., `postgresql+psycopg://postgres:postgres@localhost:5432/waterpoint_test_db`).
+- `TEST_DATABASE_URL`: Dedicated connection string for integration tests (`waterpoint_test_db`).
 - `SESSION_SECRET_KEY`: Signing key for staff sessions; required in production with at least 32 characters.
-- `REPORT_RATE_LIMIT_MAX_REQUESTS` / `REPORT_RATE_LIMIT_WINDOW_SECONDS`: IP rate limit for anonymous report submissions.
+- `PARTICIPANT_HASH_SECRET`: Dedicated hashing secret for student cookies.
+- `REPORT_RATE_LIMIT_MAX_REQUESTS` / `REPORT_RATE_LIMIT_WINDOW_SECONDS`: Rate limits for anonymous submissions.
 - `CORS_ORIGINS`: JSON array of allowed origins for the Vite dev server and deployed frontend.
 
 ### Frontend Configuration (`frontend/.env`)
 Create a `.env` file in `frontend/` based on `frontend/.env.example`:
-- `VITE_API_URL`: Backend API base URL (default: `http://localhost:8000`).
+- `VITE_API_URL`: Backend API base URL (`http://localhost:8000` for split local dev; leave blank in same-origin reverse proxy mode).
 
 ---
 
