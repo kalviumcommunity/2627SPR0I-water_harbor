@@ -11,8 +11,6 @@ from app.main import app
 from app.models.staff_account import StaffAccount
 from app.core.security import hash_access_key
 from tests.database_config import (
-    DatabaseConfigurationError,
-    are_same_database,
     validate_test_database_url,
 )
 

@@ -1,4 +1,3 @@
-import pytest
 from sqlalchemy.orm import Session
 from tests.concurrency_harness import ConcurrencyHarness
 

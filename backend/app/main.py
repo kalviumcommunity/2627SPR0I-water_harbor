@@ -1,10 +1,7 @@
 from contextlib import asynccontextmanager
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import text
-from sqlalchemy.orm import Session
 from app.core.config import settings
-from app.db.session import get_db
 from app.routers import campus_locations, health, reports, staff, water_points
 
 

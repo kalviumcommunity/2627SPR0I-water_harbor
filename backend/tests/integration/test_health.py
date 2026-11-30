@@ -1,5 +1,4 @@
 import logging
-import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
 from app.database import get_db

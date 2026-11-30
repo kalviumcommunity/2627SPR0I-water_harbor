@@ -1,4 +1,3 @@
-from datetime import datetime, timezone
 from sqlalchemy import Column, DateTime, Integer, PrimaryKeyConstraint, String
 from app.db.base import Base
 

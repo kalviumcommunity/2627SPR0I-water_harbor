@@ -1,5 +1,4 @@
 import secrets
-import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 from app.core.config import settings
@@ -9,7 +8,7 @@ from app.core.rate_limit import (
     staff_login_rate_limiter,
 )
 from app.core.security import hash_access_key
-from app.models.report import IssueReport, ReportConfirmation, ReportStatus
+from app.models.report import IssueReport, ReportStatus
 from app.models.staff_account import StaffAccount
 from app.models.water_point import WaterPoint
 from tests.concurrency_harness import ConcurrencyHarness

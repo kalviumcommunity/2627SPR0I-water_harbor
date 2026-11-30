@@ -1,9 +1,7 @@
 import concurrent.futures
-import time
 from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock
 import pytest
-from sqlalchemy import select
 from app.core.rate_limit import PostgresRateLimiter
 from app.models.rate_limit import RateLimitCounter
 
@@ -61,6 +59,7 @@ def test_postgres_rate_limiter_atomic_concurrency():
 
     # Check that atomic upsert counted all 10 hits without race conditions
     limiter_verify = PostgresRateLimiter()
+    assert limiter_verify is not None
     from app.db.session import SessionLocal
     with SessionLocal() as session:
         row = session.query(RateLimitCounter).filter_by(key=key).first()

@@ -8,7 +8,6 @@ from app.core.config import settings
 from app.core.rate_limit import enforce_login_rate_limit
 from app.core.security import (
     authenticate_staff,
-    authenticate_staff_by_key,
     clear_staff_session_cookies,
     create_staff_session_token,
     decode_staff_session_token,

@@ -206,6 +206,7 @@ def test_staff_reassignment_and_deactivation_guard(db: Session):
     s_inactive = provision_staff_account(
         db, "lead-off", "Lead Off", "lead-off-key-2026", is_active=False
     )
+    assert s_inactive.is_active is False
 
     wp1 = WaterPoint(name="WP 1", location="Hall 1")
     wp2 = WaterPoint(name="WP 2", location="Hall 2")

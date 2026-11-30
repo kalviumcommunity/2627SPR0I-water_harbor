@@ -2,7 +2,6 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
-from app.core.config import settings
 from app.models import IssueReport, ReportStatus, WaterPoint
 from app.crud import resolve_report
 

@@ -1,6 +1,5 @@
 import concurrent.futures
 import threading
-import pytest
 from fastapi.testclient import TestClient
 from app.database import get_db
 from app.main import app

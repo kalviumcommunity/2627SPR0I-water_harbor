@@ -1,12 +1,11 @@
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, Header, Query, Request, Response, status
+from fastapi import APIRouter, Depends, Header, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.security import (
     get_optional_staff_session,
     require_admin_staff,
-    require_staff_session_with_csrf,
 )
 from app.db.session import get_db
 from app.models.staff_account import StaffAccount

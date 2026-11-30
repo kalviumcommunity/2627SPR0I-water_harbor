@@ -1,11 +1,9 @@
 import io
 from unittest.mock import MagicMock, patch
 from PIL import Image
-import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
-from app.core.config import settings
 from app.core.storage import StorageBackend, StorageError, get_storage
 from app.main import app
 from app.models.report import IssueReport
