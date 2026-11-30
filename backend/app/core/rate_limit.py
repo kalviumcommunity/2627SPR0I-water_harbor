@@ -16,6 +16,7 @@ from typing import Deque, Dict, Tuple
 from fastapi import HTTPException, Request, status
 
 from app.core.config import settings
+from app.core.participant import get_or_issue_participant
 
 
 def get_client_ip(request: Request) -> str:
@@ -109,7 +110,20 @@ class SlidingWindowRateLimiter:
             self._buckets.clear()
 
 
-report_rate_limiter = SlidingWindowRateLimiter()
+class ReportMultiTierRateLimiter:
+    """Wrapper coordinating multi-tier report rate limiters and providing reset."""
+    def __init__(self):
+        self.participant_limiter = SlidingWindowRateLimiter()
+        self.ip_limiter = SlidingWindowRateLimiter()
+
+    def reset(self) -> None:
+        self.participant_limiter.reset()
+        self.ip_limiter.reset()
+
+
+report_rate_limiter = ReportMultiTierRateLimiter()
+report_participant_rate_limiter = report_rate_limiter.participant_limiter
+report_ip_rate_limiter = report_rate_limiter.ip_limiter
 staff_login_rate_limiter = SlidingWindowRateLimiter()
 confirmation_rate_limiter = SlidingWindowRateLimiter()
 
@@ -137,21 +151,53 @@ def enforce_confirmation_rate_limit(request: Request) -> None:
 
 
 def enforce_report_rate_limit(request: Request) -> None:
-    """FastAPI dependency enforcing IP-based rate limits on POST /api/reports."""
+    """
+    BL-1.3b: Multi-tier rate limiting for report submissions:
+    1. Per-participant cookie limit (prevents individual runaway submissions).
+    2. Generous per-IP limit (allows multiple students behind campus NAT without blocking each other).
+    """
     if not settings.REPORT_RATE_LIMIT_ENABLED:
         return
 
-    client_ip = get_client_ip(request)
-    allowed, retry_after = report_rate_limiter.check_and_record(
-        key=f"report:{client_ip}",
-        max_requests=settings.REPORT_RATE_LIMIT_MAX_REQUESTS,
-        window_seconds=settings.REPORT_RATE_LIMIT_WINDOW_SECONDS,
+    # 1. Enforce Per-Participant Cookie Limit
+    token, is_new = get_or_issue_participant(request)
+    request.state.participant_token = token
+    request.state.participant_is_new = is_new
+
+    participant_limit = getattr(
+        settings, "REPORT_PARTICIPANT_MAX_REQUESTS", settings.REPORT_RATE_LIMIT_MAX_REQUESTS
+    )
+    participant_window = getattr(
+        settings, "REPORT_PARTICIPANT_WINDOW_SECONDS", settings.REPORT_RATE_LIMIT_WINDOW_SECONDS
+    )
+
+    allowed, retry_after = report_participant_rate_limiter.check_and_record(
+        key=f"report_part:{token}",
+        max_requests=participant_limit,
+        window_seconds=participant_window,
     )
     if not allowed:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="Too many issue reports submitted from this connection. Please wait before trying again.",
+            detail="Too many issue reports submitted from this browser. Please wait before trying again.",
             headers={"Retry-After": str(retry_after)},
+        )
+
+    # 2. Enforce Generous Per-IP Limit (for campus Wi-Fi / NAT)
+    client_ip = get_client_ip(request)
+    ip_limit = getattr(settings, "REPORT_IP_MAX_REQUESTS", 50)
+    ip_window = getattr(settings, "REPORT_IP_WINDOW_SECONDS", 60)
+
+    allowed_ip, retry_after_ip = report_ip_rate_limiter.check_and_record(
+        key=f"report_ip:{client_ip}",
+        max_requests=ip_limit,
+        window_seconds=ip_window,
+    )
+    if not allowed_ip:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many issue reports submitted from this connection. Please wait before trying again.",
+            headers={"Retry-After": str(retry_after_ip)},
         )
 
 

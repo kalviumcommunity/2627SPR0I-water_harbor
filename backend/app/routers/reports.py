@@ -115,13 +115,14 @@ async def _parse_report_submission(
 )
 async def submit_report(
     request: Request,
+    response: Response,
     db: Session = Depends(get_db),
     storage: StorageBackend = Depends(get_storage),
 ):
     """
     Submit an unavailable dispenser report (JSON or multipart with optional photo).
     Students can submit reports anonymously without creating accounts.
-    Protected by IP-based rate limiting and duplicate active report rules.
+    Protected by multi-tier rate limiting (per-participant and shared IP) and duplicate active report rules.
     """
     report_in, photo, form = await _parse_report_submission(request)
 
@@ -141,12 +142,17 @@ async def submit_report(
                 )
 
         try:
-            return report_service.create_issue_report(
+            created = report_service.create_issue_report(
                 db,
                 report_in,
                 photo_key=photo_key,
                 photo_content_type=photo_content_type,
             )
+            if getattr(request.state, "participant_is_new", False) and getattr(
+                request.state, "participant_token", None
+            ):
+                set_participant_cookie(response, request, request.state.participant_token)
+            return created
         except Exception:
             if photo_key is not None:
                 storage.delete(photo_key)

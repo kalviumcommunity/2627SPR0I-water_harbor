@@ -50,10 +50,14 @@ class Settings(BaseSettings):
         default_factory=lambda: secrets.token_urlsafe(48)
     )
 
-    # Anonymous Report Rate Limiting (per client IP)
+    # Anonymous Report Rate Limiting (BL-1.3b multi-tier: per-participant and shared-IP)
     REPORT_RATE_LIMIT_ENABLED: bool = True
     REPORT_RATE_LIMIT_MAX_REQUESTS: int = 5
     REPORT_RATE_LIMIT_WINDOW_SECONDS: int = 60
+    REPORT_PARTICIPANT_MAX_REQUESTS: int = 5
+    REPORT_PARTICIPANT_WINDOW_SECONDS: int = 60
+    REPORT_IP_MAX_REQUESTS: int = 50
+    REPORT_IP_WINDOW_SECONDS: int = 60
     TRUSTED_PROXY_IPS: List[str] = []
     # Reverse proxy hop count (BL-1.3a): 0 ignores X-Forwarded-For; 1+ trusts that many hops from the right
     TRUSTED_PROXY_COUNT: int = 0
