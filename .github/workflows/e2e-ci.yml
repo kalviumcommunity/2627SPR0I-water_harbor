@@ -63,33 +63,13 @@ jobs:
           SESSION_SECRET_KEY: test-secret-key-32-chars-long-e2e!
           PARTICIPANT_HASH_SECRET: test-participant-hash-secret-e2e-32chars
           ENVIRONMENT: test
+          E2E_STAFF_IDENTIFIER: admin
+          E2E_STAFF_KEY: admin12345678
         run: |
           cd backend
           alembic upgrade head
-          python -c "
-          from app.db.session import SessionLocal
-          from app.models.staff_account import StaffAccount
-          from app.models.campus_location import CampusLocation
-          from app.models.water_point import WaterPoint
-          from app.core.security import hash_access_key
-          db = SessionLocal()
-          try:
-              if not db.query(StaffAccount).filter_by(identifier='admin').first():
-                  admin_acc = StaffAccount(identifier='admin', display_name='Administrator', hashed_key=hash_access_key('admin123'), role='admin', is_active=True)
-                  db.add(admin_acc)
-              loc = db.query(CampusLocation).filter_by(code='ENG').first()
-              if not loc:
-                  loc = CampusLocation(name='Engineering Block', code='ENG', type='building', sort_order=1, is_active=True)
-                  db.add(loc)
-                  db.flush()
-              if not db.query(WaterPoint).filter_by(name='Engineering Water Point 1').first():
-                  wp = WaterPoint(name='Engineering Water Point 1', location='Floor 1 Lobby', building='Engineering Block', type='bottle_refill', campus_location_id=loc.id, is_active=True)
-                  db.add(wp)
-              db.commit()
-              print('Seeded E2E database successfully')
-          finally:
-              db.close()
-          "
+          cd ..
+          python e2e/seed.py
 
       - name: Start backend server
         env:
@@ -127,6 +107,8 @@ jobs:
         env:
           CI: true
           BASE_URL: http://127.0.0.1:5173
+          E2E_STAFF_IDENTIFIER: admin
+          E2E_STAFF_KEY: admin12345678
         run: |
           cd e2e
           npx playwright test --project=chromium

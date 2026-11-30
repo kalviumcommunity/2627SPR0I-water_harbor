@@ -34,8 +34,10 @@ test.describe('Water Harbor Smoke Suite', () => {
     await expect(submitBtn).toBeVisible();
 
     // Enter test credentials
-    await identifierInput.fill('admin');
-    await passwordInput.fill('admin123');
+    const staffIdentifier = process.env.E2E_STAFF_IDENTIFIER || 'admin';
+    const staffKey = process.env.E2E_STAFF_KEY || 'admin12345678';
+    await identifierInput.fill(staffIdentifier);
+    await passwordInput.fill(staffKey);
     await submitBtn.click();
 
     // Verify navigation or error notification
