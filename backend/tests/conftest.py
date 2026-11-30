@@ -113,3 +113,10 @@ def staff_auth(client: TestClient, active_staff: StaffAccount) -> dict:
         "headers": {"X-CSRF-Token": csrf_token},
         "staff": active_staff,
     }
+
+
+@pytest.fixture
+def concurrency_harness():
+    """Provides a ConcurrencyHarness bound to the isolated PostgreSQL test database."""
+    from tests.concurrency_harness import ConcurrencyHarness
+    return ConcurrencyHarness(session_factory=TestingSessionLocal)
