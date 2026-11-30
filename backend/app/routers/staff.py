@@ -10,9 +10,11 @@ from app.core.security import (
     authenticate_staff_by_key,
     clear_staff_session_cookies,
     create_staff_session_token,
+    decode_staff_session_token,
     get_current_staff_session,
     require_staff_session,
     require_staff_session_with_csrf,
+    revoke_staff_session,
     set_staff_session_cookies,
 )
 from app.db.session import get_db
@@ -86,9 +88,19 @@ def staff_session(
 def staff_logout(
     request: Request,
     response: Response,
-    _staff: StaffAccount = Depends(require_staff_session_with_csrf),
+    staff: StaffAccount = Depends(require_staff_session_with_csrf),
+    db: Session = Depends(get_db),
 ):
-    """Terminate the current staff session and clear auth/CSRF cookies."""
+    """Terminate the current staff session, register revocation in DB, and clear auth/CSRF cookies."""
+    token = request.cookies.get(settings.STAFF_SESSION_COOKIE_NAME)
+    if token:
+        try:
+            payload = decode_staff_session_token(token)
+            expires_at = datetime.fromtimestamp(payload["exp"], tz=timezone.utc)
+            revoke_staff_session(token=token, staff_id=staff.id, expires_at=expires_at, db=db)
+        except Exception:
+            pass
+
     clear_staff_session_cookies(response=response, request=request)
     return StaffLogoutResponse(message="Signed out successfully.")
 

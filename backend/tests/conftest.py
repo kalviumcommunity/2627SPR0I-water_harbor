@@ -50,7 +50,7 @@ def db() -> Session:
     with test_engine.connect() as conn:
         conn.execute(
             text(
-                "TRUNCATE TABLE rate_limit_counters, report_confirmations, issue_reports, water_points, campus_locations, staff_accounts RESTART IDENTITY CASCADE;"
+                "TRUNCATE TABLE revoked_sessions, rate_limit_counters, report_confirmations, issue_reports, water_points, campus_locations, staff_accounts RESTART IDENTITY CASCADE;"
             )
         )
         conn.commit()

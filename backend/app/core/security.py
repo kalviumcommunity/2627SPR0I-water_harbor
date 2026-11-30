@@ -1,6 +1,7 @@
 """
 Security, Argon2id key verification, and HttpOnly signed session utilities.
 """
+import hashlib
 import hmac
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -14,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.db.session import get_db
+from app.models.revoked_session import RevokedSession
 from app.models.staff_account import StaffAccount
 
 _password_hasher = PasswordHasher(type=Type.ID)
@@ -176,6 +178,26 @@ def clear_staff_session_cookies(response: Response, request: Request) -> None:
     )
 
 
+def revoke_staff_session(
+    token: str,
+    staff_id: int,
+    expires_at: datetime,
+    db: Session,
+) -> None:
+    """
+    BL-2.5: Register session token hash in revoked_sessions blacklist table.
+    """
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    revoked = RevokedSession(
+        token_hash=token_hash,
+        staff_id=staff_id,
+        expires_at=expires_at,
+        revoked_at=datetime.now(timezone.utc),
+    )
+    db.merge(revoked)
+    db.commit()
+
+
 def get_current_staff_session(
     request: Request,
     db: Session = Depends(get_db),
@@ -186,6 +208,15 @@ def get_current_staff_session(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Staff authentication required.",
+        )
+
+    # BL-2.5: Verify cryptographic revocation status
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    is_revoked = db.query(RevokedSession.token_hash).filter(RevokedSession.token_hash == token_hash).first()
+    if is_revoked:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Staff session has been revoked. Please sign in again.",
         )
 
     payload = decode_staff_session_token(token)
@@ -237,6 +268,9 @@ def get_optional_staff_session(
     if not token:
         return None
     try:
+        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        if db.query(RevokedSession.token_hash).filter(RevokedSession.token_hash == token_hash).first():
+            return None
         payload = decode_staff_session_token(token)
         staff_id = int(payload["sub"])
     except (HTTPException, KeyError, TypeError, ValueError):
