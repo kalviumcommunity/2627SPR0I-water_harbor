@@ -41,3 +41,30 @@ class StaffSessionResponse(BaseModel):
 
 class StaffLogoutResponse(BaseModel):
     message: str
+
+
+class StaffAccountAdminView(BaseModel):
+    id: int
+    identifier: str
+    display_name: str
+    role: str
+    is_active: bool
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class StaffAccountCreate(BaseModel):
+    identifier: str = Field(..., min_length=2, max_length=100)
+    display_name: str = Field(..., min_length=2, max_length=100)
+    access_key: str = Field(..., min_length=6, max_length=256)
+    role: str = Field("technician", pattern="^(admin|technician)$")
+
+    @field_validator("identifier")
+    @classmethod
+    def clean_identifier(cls, v: str) -> str:
+        trimmed = v.strip().lower()
+        if not trimmed:
+            raise ValueError("Identifier cannot be empty")
+        return trimmed
+

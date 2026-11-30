@@ -253,4 +253,19 @@ export async function resolveReport(reportId, resolutionNotes) {
   return res.data;
 }
 
+export async function fetchStaffAccounts() {
+  const res = await apiClient.get('/api/staff/accounts');
+  return res.data;
+}
+
+export async function createStaffAccount(accountData) {
+  const res = await apiClient.post('/api/staff/accounts', accountData);
+  return res.data;
+}
+
+export async function toggleStaffAccountActive(id) {
+  const res = await apiClient.patch(`/api/staff/accounts/${id}/toggle-active`);
+  return res.data;
+}
+
 export default apiClient;

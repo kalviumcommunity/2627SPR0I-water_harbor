@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from typing import List, Optional, Tuple
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -12,6 +13,8 @@ from app.core.security import (
     create_staff_session_token,
     decode_staff_session_token,
     get_current_staff_session,
+    hash_access_key,
+    require_admin_staff,
     require_staff_session,
     require_staff_session_with_csrf,
     revoke_staff_session,
@@ -21,6 +24,8 @@ from app.db.session import get_db
 from app.models.staff_account import StaffAccount
 from app.schemas.report import StaffIssueReportResponse
 from app.schemas.staff import (
+    StaffAccountAdminView,
+    StaffAccountCreate,
     StaffAccountPublic,
     StaffLoginRequest,
     StaffLogoutResponse,
@@ -154,3 +159,72 @@ def list_staff_reports(
         skip=skip,
         limit=limit,
     )
+
+
+@router.get("/accounts", response_model=List[StaffAccountAdminView])
+def list_staff_accounts(
+    _admin: StaffAccount = Depends(require_admin_staff),
+    db: Session = Depends(get_db),
+):
+    """List all staff accounts with role and status details (Admin-only, BL-5.6)."""
+    return db.query(StaffAccount).order_by(StaffAccount.id.asc()).all()
+
+
+@router.post("/accounts", response_model=StaffAccountAdminView, status_code=status.HTTP_201_CREATED)
+def create_staff_account(
+    account_in: StaffAccountCreate,
+    _admin: StaffAccount = Depends(require_admin_staff),
+    db: Session = Depends(get_db),
+):
+    """Provision a new staff account (Admin-only, BL-5.6)."""
+    existing = (
+        db.query(StaffAccount)
+        .filter(func.lower(StaffAccount.identifier) == account_in.identifier.lower())
+        .first()
+    )
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Staff account with identifier '{account_in.identifier}' already exists.",
+        )
+
+    new_account = StaffAccount(
+        identifier=account_in.identifier,
+        display_name=account_in.display_name,
+        access_key_hash=hash_access_key(account_in.access_key),
+        role=account_in.role,
+        is_active=True,
+    )
+    db.add(new_account)
+    db.commit()
+    db.refresh(new_account)
+    return new_account
+
+
+@router.patch("/accounts/{id}/toggle-active", response_model=StaffAccountAdminView)
+def toggle_staff_account_active(
+    id: int,
+    admin: StaffAccount = Depends(require_admin_staff),
+    db: Session = Depends(get_db),
+):
+    """Toggle staff account active status (Admin-only, BL-5.6)."""
+    if admin.id == id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot deactivate your own active administrative account.",
+        )
+
+    target = db.query(StaffAccount).filter(StaffAccount.id == id).first()
+    if not target:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Staff account not found.",
+        )
+
+    target.is_active = not target.is_active
+    if not target.is_active:
+        target.session_version += 1  # Invalidate any open sessions
+    db.commit()
+    db.refresh(target)
+    return target
+

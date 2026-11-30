@@ -21,6 +21,7 @@ import { useApp } from '../context/useApp';
 import RepairDialog from '../components/RepairDialog';
 import CampusLocationManager from '../components/staff/CampusLocationManager';
 import WaterPointManager from '../components/staff/WaterPointManager';
+import StaffAccountManager from '../components/staff/StaffAccountManager';
 import { formatRelativeTime, formatDateTime, getReportAgeingTier } from '../utils/formatTime';
 import { STAFF_REFRESH_INTERVAL_MS, startDashboardPolling } from '../lib/reliability';
 import { formatWaterPointType } from '../lib/locationFilters';
@@ -348,17 +349,30 @@ export function StaffDashboard() {
                   Issue Queue ({unresolvedQueue.length})
                 </button>
                 {isAdmin && (
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('inventory')}
-                    className={`px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer ${
-                      activeTab === 'inventory'
-                        ? 'bg-white text-[#102454] font-semibold shadow-xs'
-                        : 'text-[#5A6B87] hover:text-[#102454]'
-                    }`}
-                  >
-                    Water Points &amp; Locations ({waterPoints.length})
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('inventory')}
+                      className={`px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer ${
+                        activeTab === 'inventory'
+                          ? 'bg-white text-[#102454] font-semibold shadow-xs'
+                          : 'text-[#5A6B87] hover:text-[#102454]'
+                      }`}
+                    >
+                      Water Points &amp; Locations ({waterPoints.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('accounts')}
+                      className={`px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer ${
+                        activeTab === 'accounts'
+                          ? 'bg-white text-[#102454] font-semibold shadow-xs'
+                          : 'text-[#5A6B87] hover:text-[#102454]'
+                      }`}
+                    >
+                      Staff Accounts
+                    </button>
+                  </>
                 )}
               </div>
 
@@ -460,6 +474,8 @@ export function StaffDashboard() {
                   isAdmin={isAdmin}
                 />
               </div>
+            ) : activeTab === 'accounts' && isAdmin ? (
+              <StaffAccountManager currentStaffId={staffId} />
             ) : (
               <>
                 {/* ── Unresolved Reports Queue ───────────────────────────── */}
