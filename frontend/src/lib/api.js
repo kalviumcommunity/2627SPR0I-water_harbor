@@ -159,10 +159,14 @@ export async function confirmReport(reportId) {
 }
 
 // ── Staff Authenticated Actions ─────────────────────────────────────────────
-export async function staffLogin(accessKey) {
-  const res = await apiClient.post('/api/staff/login', {
+export async function staffLogin(accessKey, identifier = null) {
+  const payload = {
     access_key: accessKey.trim(),
-  });
+  };
+  if (identifier && identifier.trim()) {
+    payload.identifier = identifier.trim().toLowerCase();
+  }
+  const res = await apiClient.post('/api/staff/login', payload);
   if (res.data?.csrf_token) {
     setCsrfToken(res.data.csrf_token);
   }

@@ -74,6 +74,44 @@ def test_login_valid_key_sets_httponly_cookie_and_returns_session(
     assert settings.CSRF_COOKIE_NAME in cookies
 
 
+def test_login_with_direct_identifier_lookup(
+    client: TestClient, active_staff: StaffAccount
+):
+    """BL-2.7: Direct identifier + access key login performs indexed lookup and succeeds."""
+    response = client.post(
+        "/api/staff/login",
+        json={"identifier": active_staff.identifier, "access_key": "test-secure-passkey-2026"},
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["authenticated"] is True
+    assert data["staff"]["identifier"] == active_staff.identifier
+
+
+def test_login_with_nonexistent_identifier_returns_401(
+    client: TestClient, active_staff: StaffAccount
+):
+    """BL-2.7: Providing nonexistent identifier with valid key fails with 401."""
+    response = client.post(
+        "/api/staff/login",
+        json={"identifier": "does-not-exist", "access_key": "test-secure-passkey-2026"},
+    )
+    assert response.status_code == 401
+    assert "invalid staff access key" in response.json()["detail"].lower()
+
+
+def test_login_with_identifier_and_wrong_key_returns_401(
+    client: TestClient, active_staff: StaffAccount
+):
+    """BL-2.7: Providing valid identifier with wrong key fails with 401."""
+    response = client.post(
+        "/api/staff/login",
+        json={"identifier": active_staff.identifier, "access_key": "wrong-key-1234"},
+    )
+    assert response.status_code == 401
+    assert "invalid staff access key" in response.json()["detail"].lower()
+
+
 def test_get_session_authenticated_returns_staff_info(
     client: TestClient, active_staff: StaffAccount
 ):

@@ -3,8 +3,8 @@ import Alert from '../common/Alert';
 import { validateLoginForm } from '../../utils/validators';
 
 export function StaffLoginForm({ onLogin }) {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [identifier, setIdentifier] = useState('');
+  const [accessKey, setAccessKey] = useState('');
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -12,15 +12,14 @@ export function StaffLoginForm({ onLogin }) {
     e.preventDefault();
     setError(null);
 
-    const { isValid, errors } = validateLoginForm({ email, password });
-    if (!isValid) {
-      setError(Object.values(errors)[0]);
+    if (!accessKey.trim()) {
+      setError('Access key is required.');
       return;
     }
 
     setSubmitting(true);
     try {
-      await onLogin(email, password);
+      await onLogin(accessKey.trim(), identifier.trim() || null);
     } catch (err) {
       setError(err.message || 'Login failed. Please verify your credentials.');
     } finally {
@@ -55,17 +54,17 @@ export function StaffLoginForm({ onLogin }) {
       <form onSubmit={handleSubmit}>
         <div style={{ marginBottom: 16 }}>
           <label
-            htmlFor="staff-email"
+            htmlFor="staff-identifier"
             style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--slate-700)', marginBottom: 6 }}
           >
-            Staff Email or ID
+            Staff Identifier (optional)
           </label>
           <input
-            id="staff-email"
+            id="staff-identifier"
             type="text"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="Enter your staff email"
+            value={identifier}
+            onChange={(e) => setIdentifier(e.target.value)}
+            placeholder="e.g. staff-1 or facilities-lead"
             style={{
               width: '100%',
               padding: '10px 12px',
@@ -74,23 +73,22 @@ export function StaffLoginForm({ onLogin }) {
               fontSize: '0.9rem',
             }}
             disabled={submitting}
-            required
           />
         </div>
 
         <div style={{ marginBottom: 20 }}>
           <label
-            htmlFor="staff-password"
+            htmlFor="staff-key"
             style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--slate-700)', marginBottom: 6 }}
           >
-            Password
+            Access Key
           </label>
           <input
-            id="staff-password"
+            id="staff-key"
             type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="••••••••"
+            value={accessKey}
+            onChange={(e) => setAccessKey(e.target.value)}
+            placeholder="••••••••••••"
             style={{
               width: '100%',
               padding: '10px 12px',

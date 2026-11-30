@@ -428,8 +428,8 @@ export function AppProvider({ children }) {
   };
 
   // Staff login action
-  const loginStaff = async (accessKey) => {
-    const session = await apiStaffLogin(accessKey);
+  const loginStaff = async (accessKey, identifier = null) => {
+    const session = await apiStaffLogin(accessKey, identifier);
     setStaffSession(session);
     await loadData({
       silent: true,

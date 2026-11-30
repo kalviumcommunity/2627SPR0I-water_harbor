@@ -73,6 +73,7 @@ export function StaffDashboard() {
   const isAdmin = staffRole === 'admin';
 
   const [activeTab, setActiveTab] = useState('queue'); // 'queue' | 'inventory'
+  const [inputIdentifier, setInputIdentifier] = useState('');
   const [inputKey, setInputKey] = useState('');
   const [authError, setAuthError] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
@@ -109,8 +110,9 @@ export function StaffDashboard() {
     setIsLoggingIn(true);
     setAuthError('');
     try {
-      await loginStaff(inputKey.trim());
+      await loginStaff(inputKey.trim(), inputIdentifier.trim() || null);
       setInputKey('');
+      setInputIdentifier('');
     } catch (err) {
       if (err.response?.status === 401) {
         setAuthError('Invalid staff access key. Access keys are case-sensitive.');
@@ -226,6 +228,21 @@ export function StaffDashboard() {
               )}
 
               <form onSubmit={handleSignIn} className="space-y-4">
+                <div>
+                  <label htmlFor="staff-id" className="block text-xs font-semibold text-[#102454] mb-1.5">
+                    Staff Identifier <span className="text-[#94A3B8] font-normal">(optional)</span>
+                  </label>
+                  <input
+                    id="staff-id"
+                    type="text"
+                    value={inputIdentifier}
+                    onChange={(e) => setInputIdentifier(e.target.value)}
+                    placeholder="e.g. facilities-lead"
+                    disabled={isLoggingIn || staffAuthLoading}
+                    className="w-full px-3.5 py-2.5 bg-white text-[#102454] border border-[#DFE6F0] rounded-lg text-xs sm:text-sm focus:border-[#102454] focus:ring-1 focus:ring-[#102454] outline-hidden placeholder:text-[#94A3B8] transition-colors"
+                  />
+                </div>
+
                 <div>
                   <label htmlFor="staff-key" className="block text-xs font-semibold text-[#102454] mb-1.5">
                     Staff Access Key

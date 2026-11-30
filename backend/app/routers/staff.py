@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.rate_limit import enforce_login_rate_limit
 from app.core.security import (
+    authenticate_staff,
     authenticate_staff_by_key,
     clear_staff_session_cookies,
     create_staff_session_token,
@@ -43,10 +44,10 @@ def staff_login(
     db: Session = Depends(get_db),
 ):
     """
-    Authenticate a staff member using only their access key and issue an
-    expiring signed HttpOnly session cookie plus CSRF token.
+    Authenticate a staff member using their identifier + access key (direct indexed lookup)
+    or access key only, and issue an expiring signed HttpOnly session cookie plus CSRF token.
     """
-    staff = authenticate_staff_by_key(db, login_in.access_key)
+    staff = authenticate_staff(db, access_key=login_in.access_key, identifier=login_in.identifier)
     if not staff:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

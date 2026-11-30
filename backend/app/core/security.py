@@ -39,6 +39,40 @@ def verify_access_key(plain_key: str, key_hash: str) -> bool:
         return False
 
 
+def authenticate_staff(
+    db: Session,
+    access_key: str,
+    identifier: Optional[str] = None,
+) -> Optional[StaffAccount]:
+    """
+    BL-2.7: Identify and authenticate an active StaffAccount from submitted credentials.
+    When identifier is provided, performs a direct indexed lookup and executes exactly ONE
+    Argon2id password verification, eliminating O(N) credential scans.
+    """
+    if not access_key or not access_key.strip():
+        verify_access_key("invalid-key", _DUMMY_KEY_HASH)
+        return None
+
+    if identifier and identifier.strip():
+        ident = identifier.strip().lower()
+        account = (
+            db.query(StaffAccount)
+            .filter(StaffAccount.identifier == ident, StaffAccount.is_active.is_(True))
+            .first()
+        )
+        if not account:
+            # Constant-time dummy verification to guard against timing attacks
+            verify_access_key(access_key, _DUMMY_KEY_HASH)
+            return None
+
+        if verify_access_key(access_key, account.access_key_hash):
+            return account
+        return None
+
+    # Fallback to linear scan if identifier is not supplied
+    return authenticate_staff_by_key(db, access_key)
+
+
 def authenticate_staff_by_key(db: Session, access_key: str) -> Optional[StaffAccount]:
     """
     Identify and authenticate an active StaffAccount from a submitted access key.
