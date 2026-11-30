@@ -16,7 +16,7 @@ module.exports = defineConfig({
     ['html', { outputFolder: 'playwright-report', open: 'never' }],
   ],
   use: {
-    baseURL: process.env.BASE_URL || 'http://localhost:5173',
+    baseURL: process.env.BASE_URL || 'http://127.0.0.1:5173',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
@@ -31,12 +31,11 @@ module.exports = defineConfig({
       use: { ...devices['Pixel 5'] },
     },
   ],
-  webServer: process.env.CI
-    ? undefined
-    : {
-        command: 'npm --prefix ../frontend run dev -- --port 5173',
-        port: 5173,
-        reuseExistingServer: true,
-        timeout: 120000,
-      },
+  webServer: {
+    command: 'npm run preview -- --host 127.0.0.1 --port 5173',
+    cwd: '../frontend',
+    url: 'http://127.0.0.1:5173',
+    reuseExistingServer: !process.env.CI,
+    timeout: 120000,
+  },
 });

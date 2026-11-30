@@ -2,25 +2,32 @@ const { test, expect } = require('@playwright/test');
 
 test.describe('UI Concurrency & Double-Submit Protection (BL-4.3)', () => {
   test('Issue reporting submit button disables immediately upon click', async ({ page }) => {
-    await page.goto('/');
-
-    // Find and click report button on the first water point
-    const reportBtn = page.locator('button:has-text("Report"), a:has-text("Report")').first();
-    if (await reportBtn.isVisible()) {
-      await reportBtn.click();
-
-      const descriptionField = page.locator('textarea, input[name="description"]');
-      if (await descriptionField.isVisible()) {
-        await descriptionField.fill('Automated E2E double submit test description');
-
-        const submitBtn = page.locator('button[type="submit"]:has-text("Submit")');
-        await expect(submitBtn).toBeEnabled();
-
-        // Click submit and verify button becomes disabled immediately to avoid double submissions
-        await submitBtn.click();
-        await expect(submitBtn).toBeDisabled();
+    // Delay the POST submission briefly so that in-flight disabled state can be deterministically asserted
+    await page.route('**/api/reports*', async (route) => {
+      if (route.request().method() === 'POST') {
+        await new Promise((resolve) => setTimeout(resolve, 800));
       }
-    }
+      await route.continue();
+    });
+
+    await page.goto('/report');
+
+    // Select an operational water point from dropdown that does not have an active report
+    const wpSelect = page.locator('#waterpoint-select');
+    await expect(wpSelect).toBeVisible();
+    await wpSelect.selectOption({ index: 2 });
+
+    const descriptionField = page.locator('textarea#issue-description, textarea');
+    await expect(descriptionField).toBeVisible({ timeout: 5000 });
+    await descriptionField.fill('Automated E2E double submit test description');
+
+    const submitBtn = page.locator('button[type="submit"]');
+    await expect(submitBtn).toBeEnabled();
+
+    // Click submit and verify button becomes disabled during in-flight submission to prevent double submits
+    const clickPromise = submitBtn.click();
+    await expect(submitBtn).toBeDisabled();
+    await clickPromise;
   });
 
   test('Resolve action locks during asynchronous request', async ({ page }) => {

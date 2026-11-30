@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - 'feat/**'
   pull_request:
     branches:
       - main
@@ -14,6 +13,21 @@ jobs:
     name: Playwright Browser Tests (BL-4.3)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: waterpoint_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d waterpoint_db"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
 
     steps:
       - name: Check out repository
@@ -43,6 +57,66 @@ jobs:
           cd frontend
           npm ci
 
+      - name: Run database migrations and seed test data
+        env:
+          DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/waterpoint_db
+          SESSION_SECRET_KEY: test-secret-key-32-chars-long-e2e!
+          PARTICIPANT_HASH_SECRET: test-participant-hash-secret-e2e-32chars
+          ENVIRONMENT: test
+        run: |
+          cd backend
+          alembic upgrade head
+          python -c "
+          from app.db.session import SessionLocal
+          from app.models.staff_account import StaffAccount
+          from app.models.campus_location import CampusLocation
+          from app.models.water_point import WaterPoint
+          from app.core.security import hash_access_key
+          db = SessionLocal()
+          try:
+              if not db.query(StaffAccount).filter_by(identifier='admin').first():
+                  admin_acc = StaffAccount(identifier='admin', display_name='Administrator', hashed_key=hash_access_key('admin123'), role='admin', is_active=True)
+                  db.add(admin_acc)
+              loc = db.query(CampusLocation).filter_by(code='ENG').first()
+              if not loc:
+                  loc = CampusLocation(name='Engineering Block', code='ENG', type='building', sort_order=1, is_active=True)
+                  db.add(loc)
+                  db.flush()
+              if not db.query(WaterPoint).filter_by(name='Engineering Water Point 1').first():
+                  wp = WaterPoint(name='Engineering Water Point 1', location='Floor 1 Lobby', building='Engineering Block', type='bottle_refill', campus_location_id=loc.id, is_active=True)
+                  db.add(wp)
+              db.commit()
+              print('Seeded E2E database successfully')
+          finally:
+              db.close()
+          "
+
+      - name: Start backend server
+        env:
+          DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/waterpoint_db
+          SESSION_SECRET_KEY: test-secret-key-32-chars-long-e2e!
+          PARTICIPANT_HASH_SECRET: test-participant-hash-secret-e2e-32chars
+          ENVIRONMENT: test
+          CORS_ORIGINS: http://127.0.0.1:5173,http://localhost:5173
+        run: |
+          cd backend
+          python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 &
+          for i in $(seq 1 30); do
+            if curl -s http://127.0.0.1:8000/ready | grep -q "ready"; then
+              echo "Backend is ready"
+              break
+            fi
+            echo "Waiting for backend... ($i/30)"
+            sleep 1
+          done
+
+      - name: Build frontend
+        env:
+          VITE_API_URL: http://127.0.0.1:8000
+        run: |
+          cd frontend
+          npm run build
+
       - name: Install E2E dependencies & Playwright browsers
         run: |
           cd e2e
@@ -52,7 +126,7 @@ jobs:
       - name: Run E2E Test Suite
         env:
           CI: true
-          BASE_URL: http://localhost:5173
+          BASE_URL: http://127.0.0.1:5173
         run: |
           cd e2e
           npx playwright test --project=chromium

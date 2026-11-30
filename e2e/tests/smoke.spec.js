@@ -25,9 +25,9 @@ test.describe('Water Harbor Smoke Suite', () => {
     await page.goto('/staff');
 
     // Check login form fields
-    const identifierInput = page.locator('input#identifier, input[name="identifier"], input[placeholder*="identifier" i], input[type="text"]');
-    const passwordInput = page.locator('input#password, input[name="password"], input[type="password"]');
-    const submitBtn = page.locator('button[type="submit"]');
+    const identifierInput = page.locator('input#staff-identifier, input#identifier, input[name="identifier"], input[placeholder*="identifier" i], input[type="text"]').first();
+    const passwordInput = page.locator('input#staff-key, input#password, input[name="password"], input[type="password"]').first();
+    const submitBtn = page.locator('button[type="submit"]').first();
 
     await expect(identifierInput).toBeVisible();
     await expect(passwordInput).toBeVisible();
