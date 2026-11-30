@@ -2,8 +2,9 @@ import axios from 'axios';
 import { fetchAllPages } from './paginate.js';
 
 export const API_BASE_URL =
-  (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL) ||
-  'http://localhost:8000';
+  (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL !== undefined)
+    ? import.meta.env.VITE_API_URL
+    : 'http://localhost:8000';
 
 // In-memory CSRF token store (never written to localStorage or sessionStorage)
 let inMemoryCsrfToken = null;

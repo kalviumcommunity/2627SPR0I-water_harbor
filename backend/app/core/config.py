@@ -95,7 +95,8 @@ class Settings(BaseSettings):
     S3_SECRET_ACCESS_KEY: Optional[str] = None
     S3_KEY_PREFIX: str = "report-photos/"
 
-    # CORS configuration
+    # CORS & Deployment Topology configuration (BL-1.2, ADR 0001)
+    SAME_ORIGIN_DEPLOYMENT: bool = False
     CORS_ORIGINS: List[str] = [
         "http://localhost:5173",
         "http://127.0.0.1:5173",
