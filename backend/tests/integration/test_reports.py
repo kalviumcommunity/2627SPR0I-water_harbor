@@ -226,7 +226,7 @@ def test_resolve_already_resolved_report_endpoint(client: TestClient, sample_wat
         f"/api/reports/{report_id}/resolve",
         headers=staff_auth["headers"],
     )
-    assert res2.status_code == 400
+    assert res2.status_code == 409
     assert "already resolved" in res2.json()["detail"].lower()
 
 

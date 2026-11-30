@@ -188,5 +188,57 @@ class ReportRepository:
         db.refresh(report)
         return report
 
+    def resolve_atomic(
+        self,
+        db: Session,
+        report_id: int,
+        resolved_by: str,
+        resolution_notes: Optional[str] = None,
+        resolved_by_staff_id: Optional[int] = None,
+    ) -> Optional[IssueReport]:
+        """
+        Atomically update an issue report to resolved using a single UPDATE ... WHERE ... RETURNING *.
+        Enforces that status != STAFF_CONFIRMED_RESOLVED and, if resolved_by_staff_id is provided,
+        assigned_staff_id == resolved_by_staff_id.
+        Returns the resolved IssueReport if updated, or None if 0 rows matched.
+        """
+        now = datetime.now(timezone.utc)
+        resolved_by_val = resolved_by.strip() if resolved_by else "facilities_staff"
+        notes_val = resolution_notes.strip() if resolution_notes else None
+
+        conditions = [
+            IssueReport.id == report_id,
+            IssueReport.status != ReportStatus.STAFF_CONFIRMED_RESOLVED.value,
+        ]
+        if resolved_by_staff_id is not None:
+            conditions.append(IssueReport.assigned_staff_id == resolved_by_staff_id)
+
+        values = {
+            "status": ReportStatus.STAFF_CONFIRMED_RESOLVED.value,
+            "resolved_at": now,
+            "resolved_by": resolved_by_val,
+            "resolution_notes": notes_val,
+        }
+        if resolved_by_staff_id is not None:
+            values["resolved_by_staff_id"] = resolved_by_staff_id
+
+        stmt = (
+            update(IssueReport)
+            .where(*conditions)
+            .values(**values)
+            .returning(IssueReport.id)
+        )
+        res = db.execute(stmt)
+        updated_id = res.scalar_one_or_none()
+        if updated_id is not None:
+            db.commit()
+            return (
+                db.query(IssueReport)
+                .options(joinedload(IssueReport.assigned_staff))
+                .filter(IssueReport.id == report_id)
+                .one()
+            )
+        return None
+
 
 report_repo = ReportRepository()

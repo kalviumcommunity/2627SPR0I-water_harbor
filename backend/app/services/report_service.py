@@ -163,14 +163,32 @@ class ReportService:
         resolved_by_staff_id: Optional[int] = None,
     ) -> IssueReport:
         """
-        Mark an issue report as resolved by facilities staff.
+        Mark an issue report as resolved by facilities staff using atomic UPDATE.
         When called from an authenticated staff endpoint (resolved_by_staff_id is set),
         enforces that the report is claimed and assigned to that staff member.
+        Returns 409 Conflict if the report is already resolved or concurrently modified.
         """
-        report = self.get_report_or_404(db, report_id=report_id)
+        resolved_report = report_repo.resolve_atomic(
+            db,
+            report_id=report_id,
+            resolved_by=resolved_by,
+            resolution_notes=resolution_notes,
+            resolved_by_staff_id=resolved_by_staff_id,
+        )
+        if resolved_report is not None:
+            return resolved_report
+
+        # Atomic update matched 0 rows. Inspect current state to return accurate HTTP error:
+        report = db.query(IssueReport).filter(IssueReport.id == report_id).first()
+        if report is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Report {report_id} not found.",
+            )
+
         if report.status == ReportStatus.STAFF_CONFIRMED_RESOLVED.value:
             raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
+                status_code=status.HTTP_409_CONFLICT,
                 detail=f"Report {report_id} is already resolved.",
             )
 
@@ -191,12 +209,9 @@ class ReportService:
                     detail=f"Only the assigned staff member ({holder_name}) can resolve this issue.",
                 )
 
-        return report_repo.update_status_resolved(
-            db,
-            report=report,
-            resolved_by=resolved_by,
-            resolution_notes=resolution_notes,
-            resolved_by_staff_id=resolved_by_staff_id,
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Report {report_id} could not be resolved due to a concurrency conflict.",
         )
 
 
