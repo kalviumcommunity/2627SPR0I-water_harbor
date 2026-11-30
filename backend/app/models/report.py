@@ -110,12 +110,32 @@ class IssueReport(Base):
     )
 
     # Constraints and Indexes:
-    # Partial unique index ensuring only one active unresolved report per water point at DB level
+    # BL-3.1: High-cardinality composite and partial performance indexes
     __table_args__ = (
         Index(
             "uq_active_report_per_water_point",
             "water_point_id",
             unique=True,
+            postgresql_where=text("status = 'reported_unavailable'"),
+        ),
+        Index(
+            "ix_issue_reports_water_point_reported",
+            "water_point_id",
+            "reported_at",
+        ),
+        Index(
+            "ix_issue_reports_status_reported",
+            "status",
+            "reported_at",
+        ),
+        Index(
+            "ix_issue_reports_assigned_staff_status",
+            "assigned_staff_id",
+            "status",
+        ),
+        Index(
+            "ix_issue_reports_unresolved_queue",
+            "reported_at",
             postgresql_where=text("status = 'reported_unavailable'"),
         ),
     )
