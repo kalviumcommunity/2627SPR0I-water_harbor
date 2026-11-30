@@ -22,6 +22,7 @@ export function WaterPointManager({
   campusLocations,
   onCreateWaterPoint,
   onUpdateWaterPoint,
+  isAdmin = true,
 }) {
   const [form, setForm] = useState(EMPTY_WP_FORM);
   const [editingId, setEditingId] = useState(null);
@@ -172,10 +173,15 @@ export function WaterPointManager({
       </div>
 
       {/* Create / Edit Water Point Form */}
-      <form
-        onSubmit={handleSubmit}
-        className="bg-white border border-[#DFE6F0] rounded-xl p-4 sm:p-5 shadow-xs space-y-4"
-      >
+      {!isAdmin ? (
+        <div className="bg-[#FAFBFD] border border-[#DFE6F0] rounded-xl p-4 text-xs text-[#5A6B87]">
+          Read-only inventory: Administrator privileges are required to create or modify campus water points.
+        </div>
+      ) : (
+        <form
+          onSubmit={handleSubmit}
+          className="bg-white border border-[#DFE6F0] rounded-xl p-4 sm:p-5 shadow-xs space-y-4"
+        >
         <div className="flex items-center justify-between">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-[#102454]">
             {editingId ? 'Edit Water Point' : 'Add New Water Point'}
@@ -313,6 +319,7 @@ export function WaterPointManager({
           </div>
         </div>
       </form>
+      )}
 
       {/* Structured Filters */}
       <div className="bg-white border border-[#DFE6F0] rounded-xl p-3 shadow-xs grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
@@ -434,29 +441,31 @@ export function WaterPointManager({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => startEdit(wp)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#102454] bg-[#F8FAFC] hover:bg-[#EDF2F9] border border-[#DFE6F0] cursor-pointer"
-                  >
-                    <Pencil className="w-3 h-3" />
-                    <span>Edit</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleToggleActive(wp)}
-                    disabled={togglingId === wp.id}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer disabled:opacity-50 ${
-                      wp.is_active !== false
-                        ? 'text-[#B91C1C] bg-[#FDF2F2] hover:bg-[#FCE8E8] border-[#F8C9C9]'
-                        : 'text-[#15803D] bg-[#EBF6EE] hover:bg-[#DCF1E2] border-[#C6E7CF]'
-                    }`}
-                  >
-                    <Power className="w-3 h-3" />
-                    <span>{wp.is_active !== false ? 'Deactivate' : 'Activate'}</span>
-                  </button>
-                </div>
+                {isAdmin && (
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => startEdit(wp)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#102454] bg-[#F8FAFC] hover:bg-[#EDF2F9] border border-[#DFE6F0] cursor-pointer"
+                    >
+                      <Pencil className="w-3 h-3" />
+                      <span>Edit</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleActive(wp)}
+                      disabled={togglingId === wp.id}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer disabled:opacity-50 ${
+                        wp.is_active !== false
+                          ? 'text-[#B91C1C] bg-[#FDF2F2] hover:bg-[#FCE8E8] border-[#F8C9C9]'
+                          : 'text-[#15803D] bg-[#EBF6EE] hover:bg-[#DCF1E2] border-[#C6E7CF]'
+                      }`}
+                    >
+                      <Power className="w-3 h-3" />
+                      <span>{wp.is_active !== false ? 'Deactivate' : 'Activate'}</span>
+                    </button>
+                  </div>
+                )}
               </div>
             );
           })}

@@ -307,6 +307,21 @@ def require_staff_session_with_csrf(
     return staff
 
 
+def require_admin_staff(
+    staff: StaffAccount = Depends(require_staff_session_with_csrf),
+) -> StaffAccount:
+    """
+    BL-2.6b: Restrict campus infrastructure mutations (water points, locations) to admins.
+    Technicians cannot perform infrastructure mutations and receive 403 Forbidden.
+    """
+    if staff.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Administrative role required for campus infrastructure mutations.",
+        )
+    return staff
+
+
 def verify_anonymous_mutation_origin(request: Request) -> None:
     """
     CSRF protection for anonymous cookie-authenticated mutations

@@ -3,7 +3,11 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
-from app.core.security import get_optional_staff_session, require_staff_session_with_csrf
+from app.core.security import (
+    get_optional_staff_session,
+    require_admin_staff,
+    require_staff_session_with_csrf,
+)
 from app.db.session import get_db
 from app.models.staff_account import StaffAccount
 from app.schemas.campus_location import (
@@ -53,10 +57,10 @@ def get_campus_location(
 @router.post("", response_model=CampusLocationResponse, status_code=status.HTTP_201_CREATED)
 def create_campus_location(
     location_in: CampusLocationCreate,
-    _staff: StaffAccount = Depends(require_staff_session_with_csrf),
+    _staff: StaffAccount = Depends(require_admin_staff),
     db: Session = Depends(get_db),
 ):
-    """Create a campus location node (staff session + CSRF required)."""
+    """Create a campus location node (admin role + CSRF required)."""
     return campus_location_service.create_location(db, location_in)
 
 
@@ -64,8 +68,8 @@ def create_campus_location(
 def update_campus_location(
     id: int,
     location_in: CampusLocationUpdate,
-    _staff: StaffAccount = Depends(require_staff_session_with_csrf),
+    _staff: StaffAccount = Depends(require_admin_staff),
     db: Session = Depends(get_db),
 ):
-    """Edit or activate/deactivate a campus location node (staff session + CSRF required)."""
+    """Edit or activate/deactivate a campus location node (admin role + CSRF required)."""
     return campus_location_service.update_location(db, location_id=id, data=location_in)

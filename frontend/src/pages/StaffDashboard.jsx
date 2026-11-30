@@ -69,6 +69,8 @@ export function StaffDashboard() {
   const isAuthenticated = Boolean(staffSession?.authenticated);
   const staffId = staffSession?.staff?.id;
   const staffName = staffSession?.staff?.display_name || '';
+  const staffRole = staffSession?.staff?.role || 'admin';
+  const isAdmin = staffRole === 'admin';
 
   const [activeTab, setActiveTab] = useState('queue'); // 'queue' | 'inventory'
   const [inputKey, setInputKey] = useState('');
@@ -177,8 +179,15 @@ export function StaffDashboard() {
                 <div className="flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-white">
                   <User className="w-3.5 h-3.5 text-[#D6A63C]" />
                   <span>{staffName}</span>
+                  <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${
+                    isAdmin ? 'bg-[#D6A63C]/20 text-[#D6A63C] border border-[#D6A63C]/30' : 'bg-white/10 text-[#CBD5E1]'
+                  }`}>
+                    {isAdmin ? 'Admin' : 'Technician'}
+                  </span>
                 </div>
-                <p className="text-[11px] text-[#94A3B8]">Authorized Staff Session</p>
+                <p className="text-[11px] text-[#94A3B8]">
+                  {isAdmin ? 'Facilities Administrator' : 'Field Technician'}
+                </p>
               </div>
 
               <button
@@ -259,17 +268,19 @@ export function StaffDashboard() {
                 >
                   Issue Queue ({unresolvedQueue.length})
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('inventory')}
-                  className={`px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer ${
-                    activeTab === 'inventory'
-                      ? 'bg-white text-[#102454] font-semibold shadow-xs'
-                      : 'text-[#5A6B87] hover:text-[#102454]'
-                  }`}
-                >
-                  Water Points &amp; Locations ({waterPoints.length})
-                </button>
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('inventory')}
+                    className={`px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer ${
+                      activeTab === 'inventory'
+                        ? 'bg-white text-[#102454] font-semibold shadow-xs'
+                        : 'text-[#5A6B87] hover:text-[#102454]'
+                    }`}
+                  >
+                    Water Points &amp; Locations ({waterPoints.length})
+                  </button>
+                )}
               </div>
 
               <div className="flex items-center gap-3 text-xs text-[#5A6B87]">
@@ -354,18 +365,20 @@ export function StaffDashboard() {
               </div>
             </section>
 
-            {activeTab === 'inventory' ? (
+            {activeTab === 'inventory' && isAdmin ? (
               <div className="space-y-10">
                 <WaterPointManager
                   waterPoints={waterPoints}
                   campusLocations={campusLocations}
                   onCreateWaterPoint={createWaterPointAction}
                   onUpdateWaterPoint={updateWaterPointAction}
+                  isAdmin={isAdmin}
                 />
                 <CampusLocationManager
                   campusLocations={campusLocations}
                   onCreateLocation={createCampusLocationAction}
                   onUpdateLocation={updateCampusLocationAction}
+                  isAdmin={isAdmin}
                 />
               </div>
             ) : (

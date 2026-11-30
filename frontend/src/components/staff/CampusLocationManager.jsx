@@ -21,6 +21,7 @@ export function CampusLocationManager({
   campusLocations,
   onCreateLocation,
   onUpdateLocation,
+  isAdmin = true,
 }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState(null);
@@ -144,10 +145,15 @@ export function CampusLocationManager({
       </div>
 
       {/* Create / Edit Location Form */}
-      <form
-        onSubmit={handleSubmit}
-        className="bg-white border border-[#DFE6F0] rounded-xl p-4 sm:p-5 shadow-xs space-y-4"
-      >
+      {!isAdmin ? (
+        <div className="bg-[#FAFBFD] border border-[#DFE6F0] rounded-xl p-4 text-xs text-[#5A6B87]">
+          Read-only hierarchy: Administrator privileges are required to configure campus locations.
+        </div>
+      ) : (
+        <form
+          onSubmit={handleSubmit}
+          className="bg-white border border-[#DFE6F0] rounded-xl p-4 sm:p-5 shadow-xs space-y-4"
+        >
         <div className="flex items-center justify-between">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-[#102454]">
             {editingId ? 'Edit Campus Location' : 'Add Campus Location'}
@@ -272,6 +278,7 @@ export function CampusLocationManager({
           </div>
         </div>
       </form>
+      )}
 
       {/* Configured Locations List */}
       {campusLocations.length === 0 ? (
@@ -312,29 +319,31 @@ export function CampusLocationManager({
                 )}
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => startEdit(loc)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#102454] bg-[#F8FAFC] hover:bg-[#EDF2F9] border border-[#DFE6F0] cursor-pointer"
-                >
-                  <Pencil className="w-3 h-3" />
-                  <span>Edit</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleToggleActive(loc)}
-                  disabled={togglingId === loc.id}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer disabled:opacity-50 ${
-                    loc.is_active
-                      ? 'text-[#B91C1C] bg-[#FDF2F2] hover:bg-[#FCE8E8] border-[#F8C9C9]'
-                      : 'text-[#15803D] bg-[#EBF6EE] hover:bg-[#DCF1E2] border-[#C6E7CF]'
-                  }`}
-                >
-                  <Power className="w-3 h-3" />
-                  <span>{loc.is_active ? 'Deactivate' : 'Activate'}</span>
-                </button>
-              </div>
+              {isAdmin && (
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => startEdit(loc)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#102454] bg-[#F8FAFC] hover:bg-[#EDF2F9] border border-[#DFE6F0] cursor-pointer"
+                  >
+                    <Pencil className="w-3 h-3" />
+                    <span>Edit</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleActive(loc)}
+                    disabled={togglingId === loc.id}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer disabled:opacity-50 ${
+                      loc.is_active
+                        ? 'text-[#B91C1C] bg-[#FDF2F2] hover:bg-[#FCE8E8] border-[#F8C9C9]'
+                        : 'text-[#15803D] bg-[#EBF6EE] hover:bg-[#DCF1E2] border-[#C6E7CF]'
+                    }`}
+                  >
+                    <Power className="w-3 h-3" />
+                    <span>{loc.is_active ? 'Deactivate' : 'Activate'}</span>
+                  </button>
+                </div>
+              )}
             </div>
           ))}
         </div>

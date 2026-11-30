@@ -1,7 +1,11 @@
 from typing import List, Optional
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
-from app.core.security import get_optional_staff_session, require_staff_session_with_csrf
+from app.core.security import (
+    get_optional_staff_session,
+    require_admin_staff,
+    require_staff_session_with_csrf,
+)
 from app.db.session import get_db
 from app.models.staff_account import StaffAccount
 from app.models.water_point import WaterPointType
@@ -56,10 +60,10 @@ def list_water_points(
 @router.post("", response_model=WaterPointResponse, status_code=status.HTTP_201_CREATED)
 def create_water_point(
     water_point_in: WaterPointCreate,
-    _staff: StaffAccount = Depends(require_staff_session_with_csrf),
+    _staff: StaffAccount = Depends(require_admin_staff),
     db: Session = Depends(get_db),
 ):
-    """Create a new campus water point (authenticated staff session + CSRF required)."""
+    """Create a new campus water point (admin role + CSRF required)."""
     return water_point_service.create_water_point(db, water_point_in)
 
 
@@ -79,8 +83,8 @@ def get_water_point(
 def update_water_point(
     id: int,
     water_point_in: WaterPointUpdate,
-    _staff: StaffAccount = Depends(require_staff_session_with_csrf),
+    _staff: StaffAccount = Depends(require_admin_staff),
     db: Session = Depends(get_db),
 ):
-    """Edit or activate/deactivate a campus water point (staff session + CSRF required)."""
+    """Edit or activate/deactivate a campus water point (admin role + CSRF required)."""
     return water_point_service.update_water_point(db, water_point_id=id, data=water_point_in)
