@@ -1,8 +1,6 @@
-import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.models.report import IssueReport, ReportStatus
 from app.models.staff_account import StaffAccount
 from app.models.water_point import WaterPoint
 from app.core.security import create_staff_session_token, hash_access_key

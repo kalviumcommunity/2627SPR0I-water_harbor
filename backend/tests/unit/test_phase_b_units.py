@@ -81,6 +81,7 @@ def test_photo_validation_and_storage_security(tmp_path):
         _env_file=None,
         ENVIRONMENT="production",
         SESSION_SECRET_KEY="P" * 40,
+        PARTICIPANT_HASH_SECRET="H" * 40,
         STORAGE_BACKEND="local",
         PHOTO_UPLOADS_ENABLED=True,
     )
@@ -91,6 +92,7 @@ def test_photo_validation_and_storage_security(tmp_path):
         _env_file=None,
         ENVIRONMENT="production",
         SESSION_SECRET_KEY="P" * 40,
+        PARTICIPANT_HASH_SECRET="H" * 40,
         STORAGE_BACKEND="s3",
         S3_BUCKET="water-harbor-photos",
         S3_ACCESS_KEY_ID="test-access-key",
