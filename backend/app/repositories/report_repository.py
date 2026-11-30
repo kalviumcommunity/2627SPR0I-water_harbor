@@ -252,6 +252,25 @@ class ReportRepository:
             .all()
         )
 
+    def update_moderation(
+        self,
+        db: Session,
+        report_id: int,
+        public_note: Optional[str] = None,
+        is_description_redacted: Optional[bool] = None,
+    ) -> Optional[IssueReport]:
+        """Update report moderation status and public advisory note (BL-5.8)."""
+        report = self.get_by_id(db, report_id)
+        if not report:
+            return None
+        if public_note is not None:
+            report.public_note = public_note.strip() if public_note.strip() else None
+        if is_description_redacted is not None:
+            report.is_description_redacted = is_description_redacted
+        db.commit()
+        db.refresh(report)
+        return report
+
     def add_confirmation(
         self,
         db: Session,

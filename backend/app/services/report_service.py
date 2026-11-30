@@ -5,7 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from app.models.issue_event import IssueEvent
 from app.models.report import IssueReport, ReportStatus
 from app.models.staff_account import StaffAccount
-from app.schemas.report import IssueReportCreate
+from app.schemas.report import IssueReportCreate, ReportModerationUpdate
 from app.repositories.report_repository import report_repo
 from app.repositories.water_point_repository import water_point_repo
 
@@ -338,6 +338,30 @@ class ReportService:
             status_code=status.HTTP_409_CONFLICT,
             detail=f"Report {report_id} could not be resolved due to a concurrency conflict.",
         )
+
+    def moderate_report(
+        self,
+        db: Session,
+        report_id: int,
+        staff: StaffAccount,
+        moderation_in: ReportModerationUpdate,
+    ) -> IssueReport:
+        """Apply staff moderation: append public notes or redact descriptions (BL-5.8)."""
+        self.get_report_or_404(db, report_id=report_id)
+        updated = report_repo.update_moderation(
+            db,
+            report_id=report_id,
+            public_note=moderation_in.public_note,
+            is_description_redacted=moderation_in.is_description_redacted,
+        )
+        self.record_event(
+            db,
+            report_id=report_id,
+            staff_id=staff.id,
+            event_type="moderated",
+            details=f"Moderated: note={'updated' if moderation_in.public_note is not None else 'unchanged'}, redacted={moderation_in.is_description_redacted}",
+        )
+        return updated
 
 
 report_service = ReportService()

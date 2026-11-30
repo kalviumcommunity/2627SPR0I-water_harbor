@@ -2,6 +2,7 @@ import enum
 from datetime import datetime
 from typing import List, Optional, TYPE_CHECKING
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -92,6 +93,15 @@ class IssueReport(Base):
     # Phase B: optional photo reference (object-storage key, never a user-supplied name)
     photo_key: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     photo_content_type: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+
+    # BL-5.8: Public facilities notes & description moderation
+    public_note: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    is_description_redacted: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        server_default=text("false"),
+        nullable=False,
+    )
 
     # Relationships
     water_point: Mapped["WaterPoint"] = relationship(

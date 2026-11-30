@@ -122,6 +122,14 @@ export function WaterPointCard({
               <p className="text-[#334155] italic leading-relaxed">
                 &ldquo;{activeReport.description}&rdquo;
               </p>
+              {activeReport.public_note && (
+                <div className="bg-[#EFF6FF] border border-[#BFDBFE] rounded p-2 text-[11px] text-[#1E40AF]">
+                  <span className="font-semibold block text-[10px] uppercase tracking-wider text-[#1D4ED8] mb-0.5">
+                    Facilities Advisory
+                  </span>
+                  <span>{activeReport.public_note}</span>
+                </div>
+              )}
               {activeReport.has_photo && (
                 <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-white border border-[#F8C9C9] text-[10px] font-medium text-[#5A6B87]">
                   <Camera className="w-3 h-3 text-[#B91C1C]" />

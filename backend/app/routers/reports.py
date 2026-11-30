@@ -31,6 +31,7 @@ from app.schemas.report import (
     IssueReportResolve,
     MyConfirmationsResponse,
     PublicIssueReportResponse,
+    ReportModerationUpdate,
     StaffIssueReportResponse,
 )
 from app.services.report_service import report_service
@@ -384,3 +385,19 @@ def get_report_events(
     """
     report_service.get_report_or_404(db, report_id=id)
     return report_service.get_report_events(db, report_id=id)
+
+
+@router.patch("/{id}/moderation", response_model=StaffIssueReportResponse)
+def moderate_report(
+    id: int,
+    moderation_in: ReportModerationUpdate,
+    current_staff: StaffAccount = Depends(require_staff_session_with_csrf),
+    db: Session = Depends(get_db),
+):
+    """
+    Update public advisory note and/or toggle description redaction (BL-5.8).
+    Requires authenticated staff session and CSRF token.
+    """
+    return report_service.moderate_report(
+        db, report_id=id, staff=current_staff, moderation_in=moderation_in
+    )

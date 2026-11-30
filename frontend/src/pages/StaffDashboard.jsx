@@ -13,6 +13,9 @@ import {
   UserCheck,
   Camera,
   ThumbsUp,
+  MessageSquare,
+  EyeOff,
+  X,
 } from 'lucide-react';
 import { useApp } from '../context/useApp';
 import RepairDialog from '../components/RepairDialog';
@@ -21,7 +24,7 @@ import WaterPointManager from '../components/staff/WaterPointManager';
 import { formatRelativeTime, formatDateTime, getReportAgeingTier } from '../utils/formatTime';
 import { STAFF_REFRESH_INTERVAL_MS, startDashboardPolling } from '../lib/reliability';
 import { formatWaterPointType } from '../lib/locationFilters';
-import { getReportPhotoUrl } from '../lib/api';
+import { getReportPhotoUrl, moderateReport } from '../lib/api';
 
 /**
  * StaffDashboard ("/staff")
@@ -82,6 +85,10 @@ export function StaffDashboard() {
   const [claimingId, setClaimingId] = useState(null);
   const [unclaimingId, setUnclaimingId] = useState(null);
   const [selectedReport, setSelectedReport] = useState(null);
+  const [moderatingReport, setModeratingReport] = useState(null);
+  const [moderationNote, setModerationNote] = useState('');
+  const [isRedacted, setIsRedacted] = useState(false);
+  const [isModerating, setIsModerating] = useState(false);
   const [isResolving, setIsResolving] = useState(false);
   const [assignmentFilter, setAssignmentFilter] = useState('all'); // 'all' | 'me' | 'unassigned'
 
@@ -186,6 +193,27 @@ export function StaffDashboard() {
       setSelectedReport(null);
     } finally {
       setIsResolving(false);
+    }
+  };
+
+  const handleOpenModeration = (report) => {
+    setModeratingReport(report);
+    setModerationNote(report.public_note || '');
+    setIsRedacted(Boolean(report.is_description_redacted));
+  };
+
+  const handleSaveModeration = async () => {
+    if (!moderatingReport) return;
+    setIsModerating(true);
+    try {
+      await moderateReport(moderatingReport.id, {
+        public_note: moderationNote,
+        is_description_redacted: isRedacted,
+      });
+      await refreshData();
+      setModeratingReport(null);
+    } finally {
+      setIsModerating(false);
     }
   };
 
@@ -605,9 +633,31 @@ export function StaffDashboard() {
                                     </span>
                                   </a>
                                 )}
-                                <div className="flex items-center gap-1 text-[11px] text-[#8C9CB3] pt-0.5">
-                                  <Clock className="w-3 h-3" />
-                                  <span>Reported {formatRelativeTime(report.reported_at)}</span>
+                                {report.public_note && (
+                                  <div className="bg-[#EFF6FF] border border-[#BFDBFE] rounded p-2 text-xs text-[#1E40AF]">
+                                    <span className="font-semibold block text-[10px] uppercase tracking-wider text-[#1E3A8A]">Public Advisory:</span>
+                                    <p className="mt-0.5">{report.public_note}</p>
+                                  </div>
+                                )}
+                                {report.is_description_redacted && (
+                                  <div className="text-[11px] text-[#B45309] flex items-center gap-1 font-medium">
+                                    <EyeOff className="w-3 h-3" />
+                                    <span>Description hidden from student public view</span>
+                                  </div>
+                                )}
+                                <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#E2E8F0]">
+                                  <div className="flex items-center gap-1 text-[11px] text-[#8C9CB3]">
+                                    <Clock className="w-3 h-3" />
+                                    <span>Reported {formatRelativeTime(report.reported_at)}</span>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenModeration(report)}
+                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#102454] hover:underline cursor-pointer"
+                                  >
+                                    <MessageSquare className="w-3 h-3" />
+                                    <span>{report.public_note ? 'Edit Public Advisory' : '+ Advisory / Moderate'}</span>
+                                  </button>
                                 </div>
                               </div>
                             </div>
@@ -753,6 +803,80 @@ export function StaffDashboard() {
         isSubmitting={isResolving}
         staffName={staffName}
       />
+
+      {/* Report Moderation Modal Dialog */}
+      {moderatingReport && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+          <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-5 space-y-4 border border-[#DFE6F0]">
+            <div className="flex items-center justify-between border-b border-[#DFE6F0] pb-3">
+              <h3 className="text-sm font-bold text-[#102454]">
+                Moderate Report #{moderatingReport.id}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setModeratingReport(null)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block font-semibold text-[#334155] mb-1">
+                  Public Advisory Note (shown to students)
+                </label>
+                <textarea
+                  value={moderationNote}
+                  onChange={(e) => setModerationNote(e.target.value)}
+                  placeholder="e.g. Plumber dispatched, parts arriving tomorrow..."
+                  rows={3}
+                  maxLength={500}
+                  className="w-full p-2 border border-slate-300 rounded-lg text-xs focus:ring-1 focus:ring-[#102454] focus:border-[#102454]"
+                />
+                <p className="text-[10px] text-slate-500 mt-0.5">
+                  {moderationNote.length}/500 characters
+                </p>
+              </div>
+
+              <div className="flex items-start gap-2 pt-1">
+                <input
+                  type="checkbox"
+                  id="redact-desc"
+                  checked={isRedacted}
+                  onChange={(e) => setIsRedacted(e.target.checked)}
+                  className="mt-0.5 rounded border-slate-300 text-[#102454] focus:ring-[#102454]"
+                />
+                <label htmlFor="redact-desc" className="text-xs text-[#334155] cursor-pointer">
+                  <span className="font-semibold block">Redact student description</span>
+                  <span className="text-[11px] text-slate-500">
+                    Hides the student description from the public dashboard if it contains sensitive or inappropriate details.
+                  </span>
+                </label>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#DFE6F0]">
+              <button
+                type="button"
+                onClick={() => setModeratingReport(null)}
+                disabled={isModerating}
+                className="px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveModeration}
+                disabled={isModerating}
+                className="px-4 py-1.5 text-xs font-semibold text-white bg-[#102454] hover:bg-[#183375] rounded-lg cursor-pointer disabled:opacity-50"
+              >
+                {isModerating ? 'Saving...' : 'Save Advisory'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

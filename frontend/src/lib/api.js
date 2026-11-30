@@ -237,6 +237,14 @@ export async function getReportEvents(reportId) {
   return res.data;
 }
 
+export async function moderateReport(reportId, { public_note, is_description_redacted }) {
+  const res = await apiClient.patch(`/api/reports/${reportId}/moderation`, {
+    public_note,
+    is_description_redacted,
+  });
+  return res.data;
+}
+
 export async function resolveReport(reportId, resolutionNotes) {
   const payload = {
     resolution_notes: resolutionNotes?.trim() || null,
