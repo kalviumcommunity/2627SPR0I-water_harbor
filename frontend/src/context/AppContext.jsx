@@ -16,14 +16,17 @@ import {
   submitReport,
   confirmReport as apiConfirmReport,
   claimReport as apiClaimReport,
+  unclaimReport as apiUnclaimReport,
   resolveReport,
   setCsrfToken,
 } from '../lib/api';
 import {
+  createRequestSequenceGuard,
   executeKeyedSingleFlight,
   fetchDashboardData,
   formatBackendError,
   performStaffLogout,
+  revertReportOptimisticUpdate,
 } from '../lib/reliability';
 
 export function AppProvider({ children }) {
@@ -42,7 +45,7 @@ export function AppProvider({ children }) {
   const [staffAuthLoading, setStaffAuthLoading] = useState(true);
 
   const inFlightRefreshRef = useRef(null);
-  const requestGenerationRef = useRef(0);
+  const requestGuardRef = useRef(createRequestSequenceGuard());
   const isMountedRef = useRef(true);
 
   const showToast = useCallback((message, type = 'info', duration = 4000) => {
@@ -112,7 +115,7 @@ export function AppProvider({ children }) {
         return currentInFlight.promise;
       }
 
-      const myGeneration = ++requestGenerationRef.current;
+      const ticket = requestGuardRef.current.nextSequence();
 
       return executeKeyedSingleFlight(
         inFlightRefreshRef,
@@ -139,10 +142,7 @@ export function AppProvider({ children }) {
                 fetchMyConfirmations().catch(() => []),
               ]);
 
-            if (
-              !isMountedRef.current ||
-              myGeneration !== requestGenerationRef.current
-            ) {
+            if (!isMountedRef.current || !ticket.isLatest()) {
               return { ok: false, aborted: true };
             }
 
@@ -154,10 +154,7 @@ export function AppProvider({ children }) {
             setLastUpdated(new Date().toISOString());
             return { ok: true, waterPoints: wpData, reports: repData };
           } catch (err) {
-            if (
-              !isMountedRef.current ||
-              myGeneration !== requestGenerationRef.current
-            ) {
+            if (!isMountedRef.current || !ticket.isLatest()) {
               return { ok: false, aborted: true };
             }
 
@@ -188,10 +185,7 @@ export function AppProvider({ children }) {
             }
             return { ok: false, error: err, message };
           } finally {
-            if (
-              isMountedRef.current &&
-              myGeneration === requestGenerationRef.current
-            ) {
+            if (isMountedRef.current && ticket.isLatest()) {
               setLoading(false);
               setIsRefreshing(false);
             }
@@ -254,9 +248,17 @@ export function AppProvider({ children }) {
     let noRecentReport = 0;
 
     for (const wp of activeWaterPoints) {
-      if (activeReportsMap.has(wp.id)) {
+      const status =
+        wp.current_status ||
+        (activeReportsMap.has(wp.id)
+          ? 'reported_unavailable'
+          : resolvedReportsMap.has(wp.id)
+          ? 'staff_confirmed_resolved'
+          : 'operational');
+
+      if (status === 'reported_unavailable') {
         reportedUnavailable += 1;
-      } else if (resolvedReportsMap.has(wp.id)) {
+      } else if (status === 'staff_confirmed_resolved') {
         staffConfirmedResolved += 1;
       } else {
         noRecentReport += 1;
@@ -355,14 +357,37 @@ export function AppProvider({ children }) {
     }
   };
 
+  // Staff unclaim action (BL-5.2)
+  const unclaimReportAction = async (reportId) => {
+    try {
+      const updated = await apiUnclaimReport(reportId);
+      setReports((prev) =>
+        prev.map((r) => (r.id === reportId ? updated : r))
+      );
+      showToast('Issue unclaimed successfully.', 'success');
+      return updated;
+    } catch (err) {
+      if (err?.response?.status === 401) {
+        setCsrfToken(null);
+        setStaffSession(null);
+      }
+      showToast(formatBackendError(err, 'unclaim'), 'error');
+      throw err;
+    }
+  };
+
   // Resolve an issue report (Staff action using HttpOnly cookie session)
   const resolveReportAction = async (reportId, resolutionNotes) => {
-    const previousReports = [...reports];
+    let originalReport = null;
     const nowIso = new Date().toISOString();
     const staffDisplayName = staffSession?.staff?.display_name || 'Staff';
 
-    setReports((prev) =>
-      prev.map((r) =>
+    setReports((prev) => {
+      const target = prev.find((r) => r.id === reportId);
+      if (target) {
+        originalReport = { ...target };
+      }
+      return prev.map((r) =>
         r.id === reportId
           ? {
               ...r,
@@ -372,8 +397,8 @@ export function AppProvider({ children }) {
               resolution_notes: resolutionNotes || null,
             }
           : r
-      )
-    );
+      );
+    });
 
     try {
       const updated = await resolveReport(reportId, resolutionNotes);
@@ -384,7 +409,10 @@ export function AppProvider({ children }) {
       showToast('Water point marked resolved!', 'success');
       return updated;
     } catch (err) {
-      setReports(previousReports);
+      // BL-4.7a: Revert ONLY the affected report rather than overwriting the entire list snapshot
+      setReports((prev) =>
+        revertReportOptimisticUpdate(prev, reportId, originalReport)
+      );
       if (err?.response?.status === 401) {
         setCsrfToken(null);
         setStaffSession(null);
@@ -406,8 +434,8 @@ export function AppProvider({ children }) {
     return created;
   };
 
-  const updateCampusLocationAction = async (locationId, payload) => {
-    const updated = await apiUpdateCampusLocation(locationId, payload);
+  const updateCampusLocationAction = async (locationId, payload, ifMatch = null) => {
+    const updated = await apiUpdateCampusLocation(locationId, payload, ifMatch);
     await loadData({ silent: true, notifyOnError: false, force: true });
     showToast(`Location "${updated.name}" updated.`, 'success');
     return updated;
@@ -428,8 +456,8 @@ export function AppProvider({ children }) {
   };
 
   // Staff login action
-  const loginStaff = async (accessKey) => {
-    const session = await apiStaffLogin(accessKey);
+  const loginStaff = async (accessKey, identifier = null) => {
+    const session = await apiStaffLogin(accessKey, identifier);
     setStaffSession(session);
     await loadData({
       silent: true,
@@ -481,6 +509,7 @@ export function AppProvider({ children }) {
     addReport,
     confirmReportAction,
     claimReportAction,
+    unclaimReportAction,
     resolveReportAction,
     createCampusLocationAction,
     updateCampusLocationAction,

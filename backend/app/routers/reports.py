@@ -1,7 +1,8 @@
-from typing import List, Optional
+from typing import List, Optional, Union
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, UploadFile, status
 from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
+from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import FormData, UploadFile as StarletteUploadFile
 from app.core.config import settings
 from sqlalchemy.orm import Session
@@ -21,13 +22,16 @@ from app.core.security import (
 from app.core.storage import StorageBackend, StorageError, generate_photo_key, get_storage
 from app.db.session import get_db
 from app.models.staff_account import StaffAccount
-from app.repositories.report_repository import report_repo
+from app.repositories.report_repository import encode_cursor, report_repo
 from app.schemas.report import (
     ConfirmationResponse,
+    CursorPage,
+    IssueEventResponse,
     IssueReportCreate,
     IssueReportResolve,
     MyConfirmationsResponse,
     PublicIssueReportResponse,
+    ReportModerationUpdate,
     StaffIssueReportResponse,
 )
 from app.services.report_service import report_service
@@ -115,13 +119,14 @@ async def _parse_report_submission(
 )
 async def submit_report(
     request: Request,
+    response: Response,
     db: Session = Depends(get_db),
     storage: StorageBackend = Depends(get_storage),
 ):
     """
     Submit an unavailable dispenser report (JSON or multipart with optional photo).
     Students can submit reports anonymously without creating accounts.
-    Protected by IP-based rate limiting and duplicate active report rules.
+    Protected by multi-tier rate limiting (per-participant and shared IP) and duplicate active report rules.
     """
     report_in, photo, form = await _parse_report_submission(request)
 
@@ -133,7 +138,7 @@ async def submit_report(
             photo_key = generate_photo_key(processed.extension)
             photo_content_type = processed.content_type
             try:
-                storage.save(photo_key, processed.data, processed.content_type)
+                await run_in_threadpool(storage.save, photo_key, processed.data, processed.content_type)
             except StorageError:
                 raise HTTPException(
                     status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -141,15 +146,21 @@ async def submit_report(
                 )
 
         try:
-            return report_service.create_issue_report(
+            created = await run_in_threadpool(
+                report_service.create_issue_report,
                 db,
                 report_in,
                 photo_key=photo_key,
                 photo_content_type=photo_content_type,
             )
+            if getattr(request.state, "participant_is_new", False) and getattr(
+                request.state, "participant_token", None
+            ):
+                set_participant_cookie(response, request, request.state.participant_token)
+            return created
         except Exception:
             if photo_key is not None:
-                storage.delete(photo_key)
+                await run_in_threadpool(storage.delete, photo_key)
             raise
     finally:
         if form is not None:
@@ -173,28 +184,68 @@ def list_my_confirmations(
     )
 
 
-@router.get("", response_model=List[PublicIssueReportResponse])
+@router.get("", response_model=Union[CursorPage, List[PublicIssueReportResponse]])
 def list_reports(
-    status: Optional[str] = Query(
+    response: Response,
+    status_filter: Optional[str] = Query(
         None,
+        alias="status",
         description="Filter reports by status (e.g. reported_unavailable, staff_confirmed_resolved)",
     ),
     water_point_id: Optional[int] = Query(
         None,
         description="Filter reports by water point ID",
     ),
+    cursor: Optional[str] = Query(
+        None,
+        description="Keyset cursor for pagination (timestamp and ID)",
+    ),
     skip: int = Query(0, ge=0, description="Offset for pagination"),
     limit: int = Query(100, ge=1, le=500, description="Limit for pagination"),
+    envelope: Optional[bool] = Query(
+        None,
+        description="If True, return CursorPage envelope with items, next_cursor, has_more.",
+    ),
     db: Session = Depends(get_db),
 ):
-    """Retrieve public issue reports without exposing internal staff-only details."""
-    return report_service.list_reports(
-        db,
-        status_filter=status,
-        water_point_id=water_point_id,
-        skip=skip,
-        limit=limit,
-    )
+    """Retrieve public issue reports with deterministic keyset cursor or offset pagination."""
+    try:
+        if cursor or envelope:
+            items, next_cursor, has_more = report_service.list_reports_cursor(
+                db,
+                status_filter=status_filter,
+                water_point_id=water_point_id,
+                limit=limit,
+                cursor=cursor,
+            )
+            if next_cursor:
+                response.headers["X-Next-Cursor"] = next_cursor
+            response.headers["X-Has-More"] = "true" if has_more else "false"
+
+            if envelope:
+                return CursorPage(items=items, next_cursor=next_cursor, has_more=has_more)
+            return items
+
+        # Standard offset-based pagination (backward-compatible)
+        items = report_service.list_reports(
+            db,
+            status_filter=status_filter,
+            water_point_id=water_point_id,
+            skip=skip,
+            limit=limit,
+        )
+        if len(items) == limit and items:
+            last = items[-1]
+            response.headers["X-Next-Cursor"] = encode_cursor(last.reported_at, last.id)
+            response.headers["X-Has-More"] = "true"
+        else:
+            response.headers["X-Has-More"] = "false"
+        return items
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        )
 
 
 @router.get("/{id}", response_model=PublicIssueReportResponse)
@@ -262,7 +313,12 @@ def confirm_report(
     count, _ = report_service.confirm_report(db, report_id=id, participant_hash=participant_hash)
     if is_new:
         set_participant_cookie(response, request, token)
-    return ConfirmationResponse(report_id=id, confirmation_count=count, confirmed=True)
+    return ConfirmationResponse(
+        report_id=id,
+        confirmation_count=count,
+        confirmed=True,
+        confirmations_capped=(count >= 5),
+    )
 
 
 @router.post("/{id}/claim", response_model=StaffIssueReportResponse)
@@ -299,4 +355,49 @@ def resolve_report(
         resolved_by=current_staff.display_name,
         resolution_notes=notes,
         resolved_by_staff_id=current_staff.id,
+    )
+
+
+@router.post("/{id}/unclaim", response_model=StaffIssueReportResponse)
+def unclaim_report(
+    id: int,
+    current_staff: StaffAccount = Depends(require_staff_session_with_csrf),
+    db: Session = Depends(get_db),
+):
+    """
+    Unclaim a previously claimed report (BL-5.2).
+    Requires an authenticated staff session and CSRF token.
+    Technicians can unclaim reports assigned to themselves.
+    Admins can unclaim any assigned report.
+    """
+    return report_service.unclaim_report(db, report_id=id, staff=current_staff)
+
+
+@router.get("/{id}/events", response_model=List[IssueEventResponse])
+def get_report_events(
+    id: int,
+    current_staff: StaffAccount = Depends(require_staff_session),
+    db: Session = Depends(get_db),
+):
+    """
+    Fetch the chronological audit lifecycle events for an issue report (BL-5.2).
+    Requires an authenticated staff session.
+    """
+    report_service.get_report_or_404(db, report_id=id)
+    return report_service.get_report_events(db, report_id=id)
+
+
+@router.patch("/{id}/moderation", response_model=StaffIssueReportResponse)
+def moderate_report(
+    id: int,
+    moderation_in: ReportModerationUpdate,
+    current_staff: StaffAccount = Depends(require_staff_session_with_csrf),
+    db: Session = Depends(get_db),
+):
+    """
+    Update public advisory note and/or toggle description redaction (BL-5.8).
+    Requires authenticated staff session and CSRF token.
+    """
+    return report_service.moderate_report(
+        db, report_id=id, staff=current_staff, moderation_in=moderation_in
     )

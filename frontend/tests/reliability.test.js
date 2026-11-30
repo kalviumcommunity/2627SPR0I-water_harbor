@@ -13,6 +13,8 @@ import {
   fetchDashboardData,
   performStaffLogout,
   startDashboardPolling,
+  createRequestSequenceGuard,
+  revertReportOptimisticUpdate,
 } from '../src/lib/reliability.js';
 import { setCsrfToken, getCsrfToken, staffLogout } from '../src/lib/api.js';
 
@@ -348,4 +350,144 @@ test('startDashboardPolling polls at 30s and cleans up on unmount', () => {
   // Late callback after unmount must not invoke refresh
   registeredFn();
   assert.equal(ticks, 2);
+});
+
+test('startDashboardPolling pauses when document.hidden is true and resumes on visible or focus', () => {
+  let timerFn = null;
+  const fakeTimers = {
+    setInterval(fn) {
+      timerFn = fn;
+      return 101;
+    },
+    clearInterval() {},
+  };
+
+  const docListeners = {};
+  const fakeDoc = {
+    hidden: true,
+    addEventListener(event, fn) {
+      docListeners[event] = fn;
+    },
+    removeEventListener(event) {
+      delete docListeners[event];
+    },
+  };
+
+  const winListeners = {};
+  const fakeWin = {
+    addEventListener(event, fn) {
+      winListeners[event] = fn;
+    },
+    removeEventListener(event) {
+      delete winListeners[event];
+    },
+  };
+
+  let ticks = 0;
+  const stopPolling = startDashboardPolling(
+    () => {
+      ticks += 1;
+    },
+    30000,
+    fakeTimers,
+    fakeDoc,
+    fakeWin
+  );
+
+  // 1. When hidden, timer tick does NOT increment ticks
+  timerFn();
+  assert.equal(ticks, 0, 'Polling must pause when document is hidden');
+
+  // 2. When document becomes visible (visibilitychange), triggers refresh
+  fakeDoc.hidden = false;
+  docListeners['visibilitychange']();
+  assert.equal(ticks, 1, 'Refetches on visibility change to visible');
+
+  // 3. When window receives focus, triggers refresh
+  winListeners['focus']();
+  assert.equal(ticks, 2, 'Refetches on window focus');
+
+  // 4. While visible, timer ticks work normally
+  timerFn();
+  assert.equal(ticks, 3);
+
+  // 5. Unmount clears listeners
+  stopPolling();
+  assert.equal(Object.keys(docListeners).length, 0);
+  assert.equal(Object.keys(winListeners).length, 0);
+});
+
+test('createRequestSequenceGuard ignores stale or out-of-order responses', () => {
+  const guard = createRequestSequenceGuard();
+
+  const ticket1 = guard.nextSequence();
+  assert.equal(ticket1.sequence, 1);
+  assert.equal(ticket1.isLatest(), true);
+
+  const ticket2 = guard.nextSequence();
+  assert.equal(ticket2.sequence, 2);
+  assert.equal(ticket2.isLatest(), true);
+  // ticket1 is now stale
+  assert.equal(ticket1.isLatest(), false);
+
+  const ticket3 = guard.nextSequence();
+  assert.equal(ticket3.sequence, 3);
+  assert.equal(ticket1.isLatest(), false);
+  assert.equal(ticket2.isLatest(), false);
+  assert.equal(ticket3.isLatest(), true);
+});
+
+test('revertReportOptimisticUpdate reverts only the targeted report without discarding concurrent updates', () => {
+  const originalReport1 = {
+    id: 1,
+    water_point_id: 10,
+    status: 'reported_unavailable',
+    description: 'Broken faucet',
+  };
+
+  const initialReport2 = {
+    id: 2,
+    water_point_id: 20,
+    status: 'reported_unavailable',
+    assigned_staff_id: null,
+  };
+
+  // State right after optimistic update of report 1
+  const optimisticList = [
+    {
+      ...originalReport1,
+      status: 'staff_confirmed_resolved',
+      resolved_by: 'Staff',
+    },
+    initialReport2,
+  ];
+
+  // While resolution is in-flight, report 2 was claimed by a colleague, and report 3 was filed:
+  const liveListDuringInFlight = [
+    optimisticList[0], // optimistic report 1
+    { ...initialReport2, assigned_staff_id: 42 }, // report 2 claimed concurrently
+    { id: 3, water_point_id: 30, status: 'reported_unavailable' }, // new report 3
+  ];
+
+  // Resolution of report 1 fails (e.g. network drop or 409 conflict)
+  const rolledBackList = revertReportOptimisticUpdate(
+    liveListDuringInFlight,
+    1,
+    originalReport1
+  );
+
+  assert.equal(rolledBackList.length, 3, 'All list items must be preserved');
+
+  // Report 1 is reverted back to original reported_unavailable
+  const reverted1 = rolledBackList.find((r) => r.id === 1);
+  assert.equal(reverted1.status, 'reported_unavailable');
+  assert.equal(reverted1.resolved_by, undefined);
+
+  // Concurrently modified report 2 retained colleague assignment!
+  const keptReport2 = rolledBackList.find((r) => r.id === 2);
+  assert.equal(keptReport2.assigned_staff_id, 42, 'Concurrent updates to other reports must NOT be overwritten');
+
+  // Concurrently filed report 3 is retained!
+  const keptReport3 = rolledBackList.find((r) => r.id === 3);
+  assert.equal(keptReport3.id, 3, 'Concurrent new reports must NOT be discarded');
 });

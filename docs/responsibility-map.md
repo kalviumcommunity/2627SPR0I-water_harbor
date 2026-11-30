@@ -6,7 +6,7 @@
 
 **\*\*Campus:\*\*** CHR | **\*\*Squad:\*\*** 62 | **\*\*Team:\*\*** 03 &#x20;
 
-**\*\*Team Members:\*\*** Gowrishankar S, Paul Joe Koshy (refer to [CONTRIBUTORS.md]\(../CONTRIBUTORS.md)) &#x20;
+**\*\*Team Members:\*\*** Gowrishankar S, Paul Joe Koshy (refer to [CONTRIBUTORS.md](../CONTRIBUTORS.md) and [CONTRIBUTIONS.md](../CONTRIBUTIONS.md)) &#x20;
 
 **\*\*Tracking Incident Issue:\*\*** [#4 — Incident: Campus WaterPoint Board]\(https\://github.com/kalviumcommunity/2627SPR0I-water_harbor/issues/4) &#x20;
 

@@ -1,6 +1,7 @@
 """
 Security, Argon2id key verification, and HttpOnly signed session utilities.
 """
+import hashlib
 import hmac
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -14,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.db.session import get_db
+from app.models.revoked_session import RevokedSession
 from app.models.staff_account import StaffAccount
 
 _password_hasher = PasswordHasher(type=Type.ID)
@@ -35,6 +37,40 @@ def verify_access_key(plain_key: str, key_hash: str) -> bool:
         return _password_hasher.verify(key_hash, plain_key)
     except (VerifyMismatchError, VerificationError, InvalidHashError):
         return False
+
+
+def authenticate_staff(
+    db: Session,
+    access_key: str,
+    identifier: Optional[str] = None,
+) -> Optional[StaffAccount]:
+    """
+    BL-2.7: Identify and authenticate an active StaffAccount from submitted credentials.
+    When identifier is provided, performs a direct indexed lookup and executes exactly ONE
+    Argon2id password verification, eliminating O(N) credential scans.
+    """
+    if not access_key or not access_key.strip():
+        verify_access_key("invalid-key", _DUMMY_KEY_HASH)
+        return None
+
+    if identifier and identifier.strip():
+        ident = identifier.strip().lower()
+        account = (
+            db.query(StaffAccount)
+            .filter(StaffAccount.identifier == ident, StaffAccount.is_active.is_(True))
+            .first()
+        )
+        if not account:
+            # Constant-time dummy verification to guard against timing attacks
+            verify_access_key(access_key, _DUMMY_KEY_HASH)
+            return None
+
+        if verify_access_key(access_key, account.access_key_hash):
+            return account
+        return None
+
+    # Fallback to linear scan if identifier is not supplied
+    return authenticate_staff_by_key(db, access_key)
 
 
 def authenticate_staff_by_key(db: Session, access_key: str) -> Optional[StaffAccount]:
@@ -176,6 +212,26 @@ def clear_staff_session_cookies(response: Response, request: Request) -> None:
     )
 
 
+def revoke_staff_session(
+    token: str,
+    staff_id: int,
+    expires_at: datetime,
+    db: Session,
+) -> None:
+    """
+    BL-2.5: Register session token hash in revoked_sessions blacklist table.
+    """
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    revoked = RevokedSession(
+        token_hash=token_hash,
+        staff_id=staff_id,
+        expires_at=expires_at,
+        revoked_at=datetime.now(timezone.utc),
+    )
+    db.merge(revoked)
+    db.commit()
+
+
 def get_current_staff_session(
     request: Request,
     db: Session = Depends(get_db),
@@ -186,6 +242,15 @@ def get_current_staff_session(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Staff authentication required.",
+        )
+
+    # BL-2.5: Verify cryptographic revocation status
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    is_revoked = db.query(RevokedSession.token_hash).filter(RevokedSession.token_hash == token_hash).first()
+    if is_revoked:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Staff session has been revoked. Please sign in again.",
         )
 
     payload = decode_staff_session_token(token)
@@ -237,6 +302,9 @@ def get_optional_staff_session(
     if not token:
         return None
     try:
+        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        if db.query(RevokedSession.token_hash).filter(RevokedSession.token_hash == token_hash).first():
+            return None
         payload = decode_staff_session_token(token)
         staff_id = int(payload["sub"])
     except (HTTPException, KeyError, TypeError, ValueError):
@@ -270,6 +338,21 @@ def require_staff_session_with_csrf(
             detail="CSRF verification failed: missing or invalid X-CSRF-Token header.",
         )
 
+    return staff
+
+
+def require_admin_staff(
+    staff: StaffAccount = Depends(require_staff_session_with_csrf),
+) -> StaffAccount:
+    """
+    BL-2.6b: Restrict campus infrastructure mutations (water points, locations) to admins.
+    Technicians cannot perform infrastructure mutations and receive 403 Forbidden.
+    """
+    if staff.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Administrative role required for campus infrastructure mutations.",
+        )
     return staff
 
 

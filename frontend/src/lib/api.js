@@ -1,8 +1,10 @@
 import axios from 'axios';
+import { fetchAllPages } from './paginate.js';
 
 export const API_BASE_URL =
-  (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL) ||
-  'http://localhost:8000';
+  (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL !== undefined)
+    ? import.meta.env.VITE_API_URL
+    : 'http://localhost:8000';
 
 // In-memory CSRF token store (never written to localStorage or sessionStorage)
 let inMemoryCsrfToken = null;
@@ -75,19 +77,31 @@ export async function createCampusLocation(payload) {
   return res.data;
 }
 
-export async function updateCampusLocation(locationId, payload) {
-  const res = await apiClient.patch(`/api/campus-locations/${locationId}`, payload);
+export async function updateCampusLocation(locationId, payload, ifMatch = null) {
+  const headers = {};
+  if (ifMatch) {
+    headers['If-Match'] = ifMatch.startsWith('"') ? ifMatch : `"${ifMatch}"`;
+  }
+  const res = await apiClient.patch(`/api/campus-locations/${locationId}`, payload, { headers });
   return res.data;
 }
 
 // ── Water Points ────────────────────────────────────────────────────────────
+/**
+ * Fetches water points with server-computed current_status and active_report_id preserved.
+ */
 export async function fetchWaterPoints({ includeInactive = false, campusLocationId, type } = {}) {
-  const params = {};
-  if (includeInactive) params.include_inactive = true;
-  if (campusLocationId) params.campus_location_id = campusLocationId;
-  if (type) params.type = type;
-  const res = await apiClient.get('/api/water-points', { params });
-  return res.data;
+  const baseParams = {};
+  if (includeInactive) baseParams.include_inactive = true;
+  if (campusLocationId) baseParams.campus_location_id = campusLocationId;
+  if (type) baseParams.type = type;
+
+  return fetchAllPages(async ({ skip, limit }) => {
+    const res = await apiClient.get('/api/water-points', {
+      params: { ...baseParams, skip, limit },
+    });
+    return res.data;
+  });
 }
 
 export async function createWaterPoint(payload) {
@@ -102,8 +116,21 @@ export async function updateWaterPoint(waterPointId, payload) {
 
 // ── Public Reports & Confirmations ──────────────────────────────────────────
 export async function fetchReports() {
-  const res = await apiClient.get('/api/reports');
-  return res.data;
+  const [unresolved, resolved] = await Promise.all([
+    fetchAllPages(async ({ skip, limit }) => {
+      const res = await apiClient.get('/api/reports', {
+        params: { status: 'reported_unavailable', skip, limit },
+      });
+      return res.data;
+    }),
+    apiClient
+      .get('/api/reports', {
+        params: { status: 'staff_confirmed_resolved', limit: 100 },
+      })
+      .then((res) => res.data),
+  ]);
+
+  return [...unresolved, ...resolved];
 }
 
 export async function fetchMyConfirmations() {
@@ -136,10 +163,14 @@ export async function confirmReport(reportId) {
 }
 
 // ── Staff Authenticated Actions ─────────────────────────────────────────────
-export async function staffLogin(accessKey) {
-  const res = await apiClient.post('/api/staff/login', {
+export async function staffLogin(accessKey, identifier = null) {
+  const payload = {
     access_key: accessKey.trim(),
-  });
+  };
+  if (identifier && identifier.trim()) {
+    payload.identifier = identifier.trim().toLowerCase();
+  }
+  const res = await apiClient.post('/api/staff/login', payload);
   if (res.data?.csrf_token) {
     setCsrfToken(res.data.csrf_token);
   }
@@ -160,13 +191,57 @@ export async function staffLogout(client = apiClient) {
   return res.data;
 }
 
-export async function fetchStaffReports() {
-  const res = await apiClient.get('/api/staff/reports');
-  return res.data;
+export async function fetchStaffReports({ status, assigned, waterPointId } = {}) {
+  const baseParams = {};
+  if (waterPointId) baseParams.water_point_id = waterPointId;
+  if (assigned) baseParams.assigned = assigned;
+
+  if (status) {
+    return fetchAllPages(async ({ skip, limit }) => {
+      const res = await apiClient.get('/api/staff/reports', {
+        params: { ...baseParams, status, skip, limit },
+      });
+      return res.data;
+    });
+  }
+
+  const [unresolved, resolved] = await Promise.all([
+    fetchAllPages(async ({ skip, limit }) => {
+      const res = await apiClient.get('/api/staff/reports', {
+        params: { ...baseParams, status: 'reported_unavailable', skip, limit },
+      });
+      return res.data;
+    }),
+    apiClient
+      .get('/api/staff/reports', {
+        params: { ...baseParams, status: 'staff_confirmed_resolved', limit: 100 },
+      })
+      .then((res) => res.data),
+  ]);
+
+  return [...unresolved, ...resolved];
 }
 
 export async function claimReport(reportId) {
   const res = await apiClient.post(`/api/reports/${reportId}/claim`);
+  return res.data;
+}
+
+export async function unclaimReport(reportId) {
+  const res = await apiClient.post(`/api/reports/${reportId}/unclaim`);
+  return res.data;
+}
+
+export async function getReportEvents(reportId) {
+  const res = await apiClient.get(`/api/reports/${reportId}/events`);
+  return res.data;
+}
+
+export async function moderateReport(reportId, { public_note, is_description_redacted }) {
+  const res = await apiClient.patch(`/api/reports/${reportId}/moderation`, {
+    public_note,
+    is_description_redacted,
+  });
   return res.data;
 }
 
@@ -175,6 +250,21 @@ export async function resolveReport(reportId, resolutionNotes) {
     resolution_notes: resolutionNotes?.trim() || null,
   };
   const res = await apiClient.post(`/api/reports/${reportId}/resolve`, payload);
+  return res.data;
+}
+
+export async function fetchStaffAccounts() {
+  const res = await apiClient.get('/api/staff/accounts');
+  return res.data;
+}
+
+export async function createStaffAccount(accountData) {
+  const res = await apiClient.post('/api/staff/accounts', accountData);
+  return res.data;
+}
+
+export async function toggleStaffAccountActive(id) {
+  const res = await apiClient.patch(`/api/staff/accounts/${id}/toggle-active`);
   return res.data;
 }
 

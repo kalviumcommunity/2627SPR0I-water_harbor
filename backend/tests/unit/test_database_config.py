@@ -137,6 +137,7 @@ def test_subprocess_conftest_rejects_missing_test_database_url():
     """
     env = {k: v for k, v in os.environ.items() if k != "TEST_DATABASE_URL"}
     env["PYTHONPATH"] = BACKEND_DIR
+    env["TEST_DATABASE_URL"] = ""
     result = subprocess.run(
         [sys.executable, "-c", "import tests.conftest"],
         env=env,

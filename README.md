@@ -17,7 +17,7 @@ Students carrying bottles visit several campus water points before finding one t
 - **Campus:** CHR
 - **Squad:** 62
 - **Team:** 03
-- **Team Members:** Refer to [CONTRIBUTORS.md](CONTRIBUTORS.md)
+- **Team Members:** Refer to [CONTRIBUTORS.md](CONTRIBUTORS.md) and [CONTRIBUTIONS.md](CONTRIBUTIONS.md)
 
 ## Team Workflow
 
@@ -100,9 +100,12 @@ docker compose up --build -d
 
 Once the containers are running, access the application at:
 
-- **Frontend:** [http://localhost:5173](http://localhost:5173)
+- **Frontend:** [http://localhost:5173](http://localhost:5173) (or reverse proxy on port 80)
 - **Backend:** [http://localhost:8000](http://localhost:8000)
 - **API Documentation:** [http://localhost:8000/docs](http://localhost:8000/docs)
+- **Readiness Probe:** [http://localhost:8000/ready](http://localhost:8000/ready)
+- **Health Check:** [http://localhost:8000/health](http://localhost:8000/health)
+- **Prometheus Metrics:** [http://localhost:8000/metrics](http://localhost:8000/metrics)
 
 Check running containers:
 
@@ -143,26 +146,39 @@ Manually verify:
 
 - `DATABASE_URL`: PostgreSQL connection string (e.g. `postgresql+psycopg://postgres:postgres@localhost:5432/waterpoint_db`)
 - `TEST_DATABASE_URL`: Dedicated database connection string for tests (`waterpoint_test_db`)
+- `DB_POOL_SIZE`: Base SQLAlchemy connection pool size (default: `10`)
+- `DB_MAX_OVERFLOW`: Maximum temporary overflow connections (default: `20`)
+- `DB_POOL_TIMEOUT`: Connection acquisition timeout in seconds (default: `30`)
+- `DB_STATEMENT_TIMEOUT_MS`: Server-side SQL statement timeout in milliseconds (default: `30000`)
 - `ENVIRONMENT`: Application environment (`development`, `test`, or `production`; default: `development`)
+- `PORT`: HTTP server listen port (default: `8000`)
+- `WEB_CONCURRENCY` / `UVICORN_WORKERS`: Number of uvicorn worker processes (default: `1`)
 - `SESSION_SECRET_KEY`: Signing key for expiring HttpOnly staff session cookies (**required in `production`, minimum 32 characters**; ephemeral random key generated in local development if omitted)
+- `PARTICIPANT_HASH_SECRET`: Dedicated secret for hashing anonymous student tokens (**required in `production`**; must differ from `SESSION_SECRET_KEY`)
 - `SESSION_COOKIE_SECURE`: Enforces `Secure` cookies (automatically required/`true` in `production`; auto-detected from HTTPS in development if omitted)
 - `STAFF_SESSION_EXPIRE_MINUTES`: Staff session lifetime in minutes (default: `60`)
-- `REPORT_RATE_LIMIT_ENABLED`: Enable/disable IP rate limiting on `POST /api/reports` (default: `true`)
-- `REPORT_RATE_LIMIT_MAX_REQUESTS`: Max anonymous reports allowed per IP per window (default: `5`)
+- `REPORT_RATE_LIMIT_ENABLED`: Enable/disable IP and participant rate limiting on `POST /api/reports` (default: `true`)
+- `REPORT_PARTICIPANT_MAX_REQUESTS`: Max anonymous reports allowed per student participant token per window (default: `5`)
+- `REPORT_IP_MAX_REQUESTS`: Max anonymous reports allowed per IP subnet per window (default: `50`)
 - `REPORT_RATE_LIMIT_WINDOW_SECONDS`: Rate limit window in seconds (default: `60`)
-- `TRUSTED_PROXY_IPS`: Explicit trusted proxy IPs allowed to supply `X-Forwarded-For` (default: `[]`; arbitrary forwarded IP headers are ignored)
+- `CONFIRMATION_RATE_LIMIT_MAX_REQUESTS`: Max confirmations allowed per window (default: `20`)
+- `TRUSTED_PROXY_COUNT`: Number of trusted reverse proxy hops (default: `0`; set to `1` behind Nginx/ALB)
+- `TRUSTED_PROXY_IPS`: Explicit trusted proxy IPs allowed to supply `X-Forwarded-For` (default: `[]`)
+- `PHOTO_DECODE_CONCURRENCY`: Bound for concurrent image processing worker threads (default: `4`)
+- `ENABLE_METRICS`: Enable Prometheus `/metrics` exposition endpoint (default: `true`)
+- `SAME_ORIGIN_DEPLOYMENT`: Configures same-origin reverse proxy behavior (default: `false`)
 - `CORS_ORIGINS`: Allowed origins list for CORS (defaults to `["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:3000", "http://localhost:8000"]`)
 
 ### Frontend (`frontend/.env`):
 
-- `VITE_API_URL`: Base URL of the backend FastAPI service (default: `http://localhost:8000`)
+- `VITE_API_URL`: Base URL of the backend FastAPI service (default: `http://localhost:8000`; leave blank in same-origin reverse proxy deployments)
 
 ## GitHub Actions
-GitHub Actions runs the project's CI workflows automatically when code is pushed to main or when a pull request targeting main is opened or updated.
-Frontend CI: Installs frontend dependencies with npm ci, runs ESLint, and builds the frontend.
-Backend CI: Starts an isolated PostgreSQL 17 service, installs backend dependencies, runs Alembic migrations, and executes the backend test suite with pytest -v.
-To check the results, open the repository on GitHub, select the Actions tab or open a pull request and select Checks. Both Frontend CI and Backend CI should pass before merging.
-These workflows provide Continuous Integration (CI). They do not deploy the application.
+GitHub Actions runs automated quality and verification pipelines:
+1. **Frontend CI:** Installs dependencies via `npm ci`, runs ESLint, executes unit and component tests (`node --test` and Vitest), and builds the frontend bundle.
+2. **Backend CI:** Starts isolated PostgreSQL 17 test service, validates Alembic migrations, runs `ruff` linting and formatting, runs `pip-audit` vulnerability scanning, and executes full `pytest` suite against `waterpoint_test_db`.
+3. **Docker CI:** Builds backend and frontend production container images, validates `docker compose config`, and executes Aqua Security Trivy vulnerability scanner.
+4. **E2E CI:** Executes headless Playwright browser tests covering critical user flows, concurrency locks, and accessibility across desktop and mobile viewports.
 
 ## Demo Link
 

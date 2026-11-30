@@ -29,10 +29,19 @@ class PublicIssueReportResponse(BaseModel):
     reported_at: datetime
     resolved_at: Optional[datetime] = None
     confirmation_count: int = 0
+    confirmations_capped: bool = False
+    public_note: Optional[str] = None
+    is_description_redacted: bool = False
     # Internal storage key: used only to expose boolean has_photo publicly
     photo_key: Optional[str] = Field(None, exclude=True)
 
     model_config = ConfigDict(from_attributes=True)
+
+    def model_post_init(self, __context) -> None:
+        if self.confirmation_count >= 5:
+            self.confirmations_capped = True
+        if self.is_description_redacted and self.__class__ is PublicIssueReportResponse:
+            self.description = "[Description hidden by facilities staff]"
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -47,6 +56,17 @@ class StaffReference(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class IssueEventResponse(BaseModel):
+    id: int
+    report_id: int
+    staff_id: Optional[int] = None
+    event_type: str
+    details: Optional[str] = None
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class StaffIssueReportResponse(PublicIssueReportResponse):
     """Full report representation restricted to authenticated staff sessions."""
     resolved_by: Optional[str] = None
@@ -55,6 +75,7 @@ class StaffIssueReportResponse(PublicIssueReportResponse):
     assigned_staff: Optional[StaffReference] = None
     assigned_at: Optional[datetime] = None
     resolved_by_staff_id: Optional[int] = None
+    events: Optional[List[IssueEventResponse]] = None
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -78,10 +99,30 @@ class IssueReportResolve(BaseModel):
         return None
 
 
+class ReportModerationUpdate(BaseModel):
+    public_note: Optional[str] = Field(None, max_length=500, description="Public advisory note displayed to students")
+    is_description_redacted: Optional[bool] = Field(None, description="Hide/unhide student description from public view")
+
+
 class ConfirmationResponse(BaseModel):
     report_id: int
     confirmation_count: int
     confirmed: bool = True
+    confirmations_capped: bool = False
+
+    def model_post_init(self, __context) -> None:
+        if self.confirmation_count >= 5:
+            self.confirmations_capped = True
+
+
+class CursorPage(BaseModel):
+    """Keyset / cursor pagination response envelope."""
+    items: List[PublicIssueReportResponse]
+    next_cursor: Optional[str] = None
+    has_more: bool = False
+
+
+PaginatedReportsResponse = CursorPage
 
 
 class MyConfirmationsResponse(BaseModel):

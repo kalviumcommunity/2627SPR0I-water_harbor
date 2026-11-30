@@ -1,0 +1,10 @@
+-r requirements.txt
+
+# Testing & Test HTTP Client
+pytest==8.3.5
+pytest-asyncio==0.25.0
+httpx==0.28.1
+
+# Code Quality & Vulnerability Scanning (BL-4.4a)
+ruff==0.9.10
+pip-audit==2.8.0

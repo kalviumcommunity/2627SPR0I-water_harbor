@@ -1,9 +1,12 @@
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Header, Query, Response, status
 from sqlalchemy.orm import Session
 
-from app.core.security import get_optional_staff_session, require_staff_session_with_csrf
+from app.core.security import (
+    get_optional_staff_session,
+    require_admin_staff,
+)
 from app.db.session import get_db
 from app.models.staff_account import StaffAccount
 from app.schemas.campus_location import (
@@ -41,31 +44,43 @@ def list_campus_locations(
 @router.get("/{id}", response_model=CampusLocationResponse)
 def get_campus_location(
     id: int,
+    response: Response,
     staff: Optional[StaffAccount] = Depends(get_optional_staff_session),
     db: Session = Depends(get_db),
 ):
-    """Retrieve a single campus location node by ID."""
-    return campus_location_service.get_or_404(
+    """Retrieve a single campus location node by ID with ETag header."""
+    loc = campus_location_service.get_or_404(
         db, location_id=id, include_inactive=staff is not None
     )
+    response.headers["ETag"] = f'"{loc.updated_at.isoformat()}"'
+    return loc
 
 
 @router.post("", response_model=CampusLocationResponse, status_code=status.HTTP_201_CREATED)
 def create_campus_location(
     location_in: CampusLocationCreate,
-    _staff: StaffAccount = Depends(require_staff_session_with_csrf),
+    response: Response,
+    _staff: StaffAccount = Depends(require_admin_staff),
     db: Session = Depends(get_db),
 ):
-    """Create a campus location node (staff session + CSRF required)."""
-    return campus_location_service.create_location(db, location_in)
+    """Create a campus location node (admin role + CSRF required)."""
+    created = campus_location_service.create_location(db, location_in)
+    response.headers["ETag"] = f'"{created.updated_at.isoformat()}"'
+    return created
 
 
 @router.patch("/{id}", response_model=CampusLocationResponse)
 def update_campus_location(
     id: int,
     location_in: CampusLocationUpdate,
-    _staff: StaffAccount = Depends(require_staff_session_with_csrf),
+    response: Response,
+    if_match: Optional[str] = Header(None),
+    _staff: StaffAccount = Depends(require_admin_staff),
     db: Session = Depends(get_db),
 ):
-    """Edit or activate/deactivate a campus location node (staff session + CSRF required)."""
-    return campus_location_service.update_location(db, location_id=id, data=location_in)
+    """Edit or activate/deactivate a campus location node (admin role + CSRF + optional If-Match required)."""
+    updated = campus_location_service.update_location(
+        db, location_id=id, data=location_in, if_match=if_match
+    )
+    response.headers["ETag"] = f'"{updated.updated_at.isoformat()}"'
+    return updated

@@ -1,11 +1,11 @@
 from contextlib import asynccontextmanager
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import text
-from sqlalchemy.orm import Session
 from app.core.config import settings
-from app.db.session import get_db
-from app.routers import campus_locations, reports, staff, water_points
+from app.core.logging_middleware import CorrelationLoggingMiddleware
+from app.core.metrics import metrics_registry
+import app.db.session as db_session
+from app.routers import campus_locations, health, reports, staff, water_points
 
 
 @asynccontextmanager
@@ -17,6 +17,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title=settings.PROJECT_NAME, lifespan=lifespan)
 
 # Middleware configuration
+app.add_middleware(CorrelationLoggingMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
@@ -26,6 +27,7 @@ app.add_middleware(
 )
 
 # Router registration
+app.include_router(health.router)
 app.include_router(campus_locations.router, prefix="/api")
 app.include_router(water_points.router, prefix="/api")
 app.include_router(reports.router, prefix="/api")
@@ -37,24 +39,11 @@ def root():
     return {"message": "WaterPoint Board API is running"}
 
 
-@app.get("/health")
-def health():
-    return {"status": "healthy"}
-
-
-@app.get("/health/db")
-def health_db(db: Session = Depends(get_db)):
-    """
-    Verify PostgreSQL connectivity using SQLAlchemy.
-    Executes a query to ensure database engine and connection pool are healthy.
-    """
-    try:
-        result = db.execute(text("SELECT 1")).scalar()
-        if result != 1:
-            raise Exception("Unexpected query result")
-        return {"status": "healthy", "database": "connected"}
-    except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"Database connectivity check failed: {str(e)}",
-        )
+@app.get("/metrics")
+def metrics():
+    """Prometheus exposition format metrics endpoint (BL-4.6b)."""
+    content = metrics_registry.generate_metrics_text(db_engine=db_session.engine)
+    return Response(
+        content=content,
+        media_type="text/plain; version=0.0.4; charset=utf-8",
+    )

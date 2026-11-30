@@ -22,7 +22,7 @@ _HASH_LABEL = b"water-harbor:participant:v1:"
 
 
 def hash_participant_token(token: str) -> str:
-    key = _HASH_LABEL + settings.session_secret.encode("utf-8")
+    key = _HASH_LABEL + settings.participant_hash_secret.encode("utf-8")
     return hmac.new(key, token.encode("utf-8"), hashlib.sha256).hexdigest()
 
 

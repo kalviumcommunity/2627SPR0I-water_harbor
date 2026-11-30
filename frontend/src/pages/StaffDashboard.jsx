@@ -13,15 +13,19 @@ import {
   UserCheck,
   Camera,
   ThumbsUp,
+  MessageSquare,
+  EyeOff,
+  X,
 } from 'lucide-react';
 import { useApp } from '../context/useApp';
 import RepairDialog from '../components/RepairDialog';
 import CampusLocationManager from '../components/staff/CampusLocationManager';
 import WaterPointManager from '../components/staff/WaterPointManager';
-import { formatRelativeTime, formatDateTime } from '../utils/formatTime';
+import StaffAccountManager from '../components/staff/StaffAccountManager';
+import { formatRelativeTime, formatDateTime, getReportAgeingTier } from '../utils/formatTime';
 import { STAFF_REFRESH_INTERVAL_MS, startDashboardPolling } from '../lib/reliability';
 import { formatWaterPointType } from '../lib/locationFilters';
-import { getReportPhotoUrl } from '../lib/api';
+import { getReportPhotoUrl, moderateReport } from '../lib/api';
 
 /**
  * StaffDashboard ("/staff")
@@ -44,6 +48,7 @@ export function StaffDashboard() {
     lastUpdated,
     refreshData,
     claimReportAction,
+    unclaimReportAction,
     resolveReportAction,
     createCampusLocationAction,
     updateCampusLocationAction,
@@ -69,15 +74,24 @@ export function StaffDashboard() {
   const isAuthenticated = Boolean(staffSession?.authenticated);
   const staffId = staffSession?.staff?.id;
   const staffName = staffSession?.staff?.display_name || '';
+  const staffRole = staffSession?.staff?.role || 'admin';
+  const isAdmin = staffRole === 'admin';
 
   const [activeTab, setActiveTab] = useState('queue'); // 'queue' | 'inventory'
+  const [inputIdentifier, setInputIdentifier] = useState('');
   const [inputKey, setInputKey] = useState('');
   const [authError, setAuthError] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
   const [claimingId, setClaimingId] = useState(null);
+  const [unclaimingId, setUnclaimingId] = useState(null);
   const [selectedReport, setSelectedReport] = useState(null);
+  const [moderatingReport, setModeratingReport] = useState(null);
+  const [moderationNote, setModerationNote] = useState('');
+  const [isRedacted, setIsRedacted] = useState(false);
+  const [isModerating, setIsModerating] = useState(false);
   const [isResolving, setIsResolving] = useState(false);
+  const [assignmentFilter, setAssignmentFilter] = useState('all'); // 'all' | 'me' | 'unassigned'
 
   const waterPointsMap = useMemo(() => {
     const map = new Map();
@@ -90,6 +104,26 @@ export function StaffDashboard() {
       .filter((r) => r.status === 'reported_unavailable')
       .sort((a, b) => new Date(a.reported_at).getTime() - new Date(b.reported_at).getTime());
   }, [reports]);
+
+  const filteredUnresolvedQueue = useMemo(() => {
+    return unresolvedQueue.filter((report) => {
+      if (assignmentFilter === 'me') {
+        return report.assigned_staff_id === staffId;
+      }
+      if (assignmentFilter === 'unassigned') {
+        return !report.assigned_staff_id;
+      }
+      return true;
+    });
+  }, [unresolvedQueue, assignmentFilter, staffId]);
+
+  const myAssignedCount = useMemo(() => {
+    return unresolvedQueue.filter((r) => r.assigned_staff_id === staffId).length;
+  }, [unresolvedQueue, staffId]);
+
+  const unassignedCount = useMemo(() => {
+    return unresolvedQueue.filter((r) => !r.assigned_staff_id).length;
+  }, [unresolvedQueue]);
 
   const completedLog = useMemo(() => {
     return reports
@@ -107,8 +141,9 @@ export function StaffDashboard() {
     setIsLoggingIn(true);
     setAuthError('');
     try {
-      await loginStaff(inputKey.trim());
+      await loginStaff(inputKey.trim(), inputIdentifier.trim() || null);
       setInputKey('');
+      setInputIdentifier('');
     } catch (err) {
       if (err.response?.status === 401) {
         setAuthError('Invalid staff access key. Access keys are case-sensitive.');
@@ -141,6 +176,17 @@ export function StaffDashboard() {
     }
   };
 
+  const handleUnclaim = async (reportId) => {
+    setUnclaimingId(reportId);
+    try {
+      await unclaimReportAction(reportId);
+    } catch {
+      // unclaimReportAction displays error toast
+    } finally {
+      setUnclaimingId(null);
+    }
+  };
+
   const handleConfirmResolve = async (reportId, resolutionNotes) => {
     setIsResolving(true);
     try {
@@ -148,6 +194,27 @@ export function StaffDashboard() {
       setSelectedReport(null);
     } finally {
       setIsResolving(false);
+    }
+  };
+
+  const handleOpenModeration = (report) => {
+    setModeratingReport(report);
+    setModerationNote(report.public_note || '');
+    setIsRedacted(Boolean(report.is_description_redacted));
+  };
+
+  const handleSaveModeration = async () => {
+    if (!moderatingReport) return;
+    setIsModerating(true);
+    try {
+      await moderateReport(moderatingReport.id, {
+        public_note: moderationNote,
+        is_description_redacted: isRedacted,
+      });
+      await refreshData();
+      setModeratingReport(null);
+    } finally {
+      setIsModerating(false);
     }
   };
 
@@ -177,8 +244,15 @@ export function StaffDashboard() {
                 <div className="flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-white">
                   <User className="w-3.5 h-3.5 text-[#D6A63C]" />
                   <span>{staffName}</span>
+                  <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${
+                    isAdmin ? 'bg-[#D6A63C]/20 text-[#D6A63C] border border-[#D6A63C]/30' : 'bg-white/10 text-[#CBD5E1]'
+                  }`}>
+                    {isAdmin ? 'Admin' : 'Technician'}
+                  </span>
                 </div>
-                <p className="text-[11px] text-[#94A3B8]">Authorized Staff Session</p>
+                <p className="text-[11px] text-[#94A3B8]">
+                  {isAdmin ? 'Facilities Administrator' : 'Field Technician'}
+                </p>
               </div>
 
               <button
@@ -217,6 +291,21 @@ export function StaffDashboard() {
               )}
 
               <form onSubmit={handleSignIn} className="space-y-4">
+                <div>
+                  <label htmlFor="staff-id" className="block text-xs font-semibold text-[#102454] mb-1.5">
+                    Staff Identifier <span className="text-[#94A3B8] font-normal">(optional)</span>
+                  </label>
+                  <input
+                    id="staff-id"
+                    type="text"
+                    value={inputIdentifier}
+                    onChange={(e) => setInputIdentifier(e.target.value)}
+                    placeholder="e.g. facilities-lead"
+                    disabled={isLoggingIn || staffAuthLoading}
+                    className="w-full px-3.5 py-2.5 bg-white text-[#102454] border border-[#DFE6F0] rounded-lg text-xs sm:text-sm focus:border-[#102454] focus:ring-1 focus:ring-[#102454] outline-hidden placeholder:text-[#94A3B8] transition-colors"
+                  />
+                </div>
+
                 <div>
                   <label htmlFor="staff-key" className="block text-xs font-semibold text-[#102454] mb-1.5">
                     Staff Access Key
@@ -259,17 +348,32 @@ export function StaffDashboard() {
                 >
                   Issue Queue ({unresolvedQueue.length})
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('inventory')}
-                  className={`px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer ${
-                    activeTab === 'inventory'
-                      ? 'bg-white text-[#102454] font-semibold shadow-xs'
-                      : 'text-[#5A6B87] hover:text-[#102454]'
-                  }`}
-                >
-                  Water Points &amp; Locations ({waterPoints.length})
-                </button>
+                {isAdmin && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('inventory')}
+                      className={`px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer ${
+                        activeTab === 'inventory'
+                          ? 'bg-white text-[#102454] font-semibold shadow-xs'
+                          : 'text-[#5A6B87] hover:text-[#102454]'
+                      }`}
+                    >
+                      Water Points &amp; Locations ({waterPoints.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('accounts')}
+                      className={`px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer ${
+                        activeTab === 'accounts'
+                          ? 'bg-white text-[#102454] font-semibold shadow-xs'
+                          : 'text-[#5A6B87] hover:text-[#102454]'
+                      }`}
+                    >
+                      Staff Accounts
+                    </button>
+                  </>
+                )}
               </div>
 
               <div className="flex items-center gap-3 text-xs text-[#5A6B87]">
@@ -354,25 +458,29 @@ export function StaffDashboard() {
               </div>
             </section>
 
-            {activeTab === 'inventory' ? (
+            {activeTab === 'inventory' && isAdmin ? (
               <div className="space-y-10">
                 <WaterPointManager
                   waterPoints={waterPoints}
                   campusLocations={campusLocations}
                   onCreateWaterPoint={createWaterPointAction}
                   onUpdateWaterPoint={updateWaterPointAction}
+                  isAdmin={isAdmin}
                 />
                 <CampusLocationManager
                   campusLocations={campusLocations}
                   onCreateLocation={createCampusLocationAction}
                   onUpdateLocation={updateCampusLocationAction}
+                  isAdmin={isAdmin}
                 />
               </div>
+            ) : activeTab === 'accounts' && isAdmin ? (
+              <StaffAccountManager currentStaffId={staffId} />
             ) : (
               <>
                 {/* ── Unresolved Reports Queue ───────────────────────────── */}
                 <section aria-label="Unresolved Reports Queue" className="space-y-4">
-                  <div className="flex items-center justify-between gap-3 border-b border-[#DFE6F0] pb-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#DFE6F0] pb-3">
                     <div>
                       <h2 className="text-base sm:text-lg font-bold font-heading text-[#102454]">
                         Needs Attention
@@ -382,10 +490,48 @@ export function StaffDashboard() {
                       </p>
                     </div>
 
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#FDF2F2] text-[#D94B4B] border border-[#F9D3D3]">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#D94B4B]" />
-                      {unresolvedQueue.length} Pending
-                    </span>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <div className="inline-flex rounded-lg border border-[#DFE6F0] p-0.5 bg-[#F8FAFC]">
+                        <button
+                          type="button"
+                          onClick={() => setAssignmentFilter('all')}
+                          className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
+                            assignmentFilter === 'all'
+                              ? 'bg-[#102454] text-white shadow-xs'
+                              : 'text-[#5A6B87] hover:text-[#102454]'
+                          }`}
+                        >
+                          All ({unresolvedQueue.length})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setAssignmentFilter('me')}
+                          className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
+                            assignmentFilter === 'me'
+                              ? 'bg-[#102454] text-white shadow-xs'
+                              : 'text-[#5A6B87] hover:text-[#102454]'
+                          }`}
+                        >
+                          Assigned to me ({myAssignedCount})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setAssignmentFilter('unassigned')}
+                          className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
+                            assignmentFilter === 'unassigned'
+                              ? 'bg-[#102454] text-white shadow-xs'
+                              : 'text-[#5A6B87] hover:text-[#102454]'
+                          }`}
+                        >
+                          Unassigned ({unassignedCount})
+                        </button>
+                      </div>
+
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#FDF2F2] text-[#D94B4B] border border-[#F9D3D3]">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#D94B4B]" />
+                        {unresolvedQueue.length} Pending
+                      </span>
+                    </div>
                   </div>
 
                   {unresolvedQueue.length === 0 ? (
@@ -400,9 +546,15 @@ export function StaffDashboard() {
                         Zero open notices reported by students or technicians. Good work!
                       </p>
                     </div>
+                  ) : filteredUnresolvedQueue.length === 0 ? (
+                    <div className="bg-white border border-[#DFE6F0] rounded-xl p-8 text-center shadow-xs">
+                      <p className="text-sm text-[#5A6B87]">
+                        No unresolved reports matching current filter (&ldquo;{assignmentFilter}&rdquo;).
+                      </p>
+                    </div>
                   ) : (
                     <div className="space-y-3">
-                      {unresolvedQueue.map((report) => {
+                      {filteredUnresolvedQueue.map((report) => {
                         const wp = waterPointsMap.get(report.water_point_id);
                         const assignedName = report.assigned_staff?.display_name;
                         const isAssignedToMe =
@@ -413,6 +565,7 @@ export function StaffDashboard() {
                         const photoUrl = report.has_photo
                           ? getReportPhotoUrl(report.photo_url)
                           : null;
+                        const ageingTier = getReportAgeingTier(report.reported_at);
 
                         return (
                           <div
@@ -453,6 +606,12 @@ export function StaffDashboard() {
                                     {report.confirmation_count} confirmed
                                   </span>
                                 )}
+                                {ageingTier && (
+                                  <span className={`inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded border ${ageingTier.bgClass}`}>
+                                    <Clock className="w-3 h-3" />
+                                    {ageingTier.label}
+                                  </span>
+                                )}
                               </div>
 
                               <div>
@@ -490,9 +649,31 @@ export function StaffDashboard() {
                                     </span>
                                   </a>
                                 )}
-                                <div className="flex items-center gap-1 text-[11px] text-[#8C9CB3] pt-0.5">
-                                  <Clock className="w-3 h-3" />
-                                  <span>Reported {formatRelativeTime(report.reported_at)}</span>
+                                {report.public_note && (
+                                  <div className="bg-[#EFF6FF] border border-[#BFDBFE] rounded p-2 text-xs text-[#1E40AF]">
+                                    <span className="font-semibold block text-[10px] uppercase tracking-wider text-[#1E3A8A]">Public Advisory:</span>
+                                    <p className="mt-0.5">{report.public_note}</p>
+                                  </div>
+                                )}
+                                {report.is_description_redacted && (
+                                  <div className="text-[11px] text-[#B45309] flex items-center gap-1 font-medium">
+                                    <EyeOff className="w-3 h-3" />
+                                    <span>Description hidden from student public view</span>
+                                  </div>
+                                )}
+                                <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#E2E8F0]">
+                                  <div className="flex items-center gap-1 text-[11px] text-[#8C9CB3]">
+                                    <Clock className="w-3 h-3" />
+                                    <span>Reported {formatRelativeTime(report.reported_at)}</span>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenModeration(report)}
+                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#102454] hover:underline cursor-pointer"
+                                  >
+                                    <MessageSquare className="w-3 h-3" />
+                                    <span>{report.public_note ? 'Edit Public Advisory' : '+ Advisory / Moderate'}</span>
+                                  </button>
                                 </div>
                               </div>
                             </div>
@@ -512,14 +693,24 @@ export function StaffDashboard() {
                               )}
 
                               {isAssignedToMe && (
-                                <button
-                                  type="button"
-                                  onClick={() => setSelectedReport(report)}
-                                  className="w-full md:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-[#2F8A57] hover:bg-[#277449] text-white shadow-xs transition-colors cursor-pointer"
-                                >
-                                  <CheckCircle2 className="w-3.5 h-3.5" />
-                                  <span>Confirm Repair</span>
-                                </button>
+                                <div className="flex items-center gap-2 w-full md:w-auto">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleUnclaim(report.id)}
+                                    disabled={unclaimingId === report.id}
+                                    className="w-full md:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 transition-colors cursor-pointer disabled:opacity-50"
+                                  >
+                                    <span>{unclaimingId === report.id ? 'Unclaiming...' : 'Unclaim'}</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelectedReport(report)}
+                                    className="w-full md:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-[#2F8A57] hover:bg-[#277449] text-white shadow-xs transition-colors cursor-pointer"
+                                  >
+                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                    <span>Confirm Repair</span>
+                                  </button>
+                                </div>
                               )}
 
                               {isAssignedToOther && (
@@ -628,6 +819,80 @@ export function StaffDashboard() {
         isSubmitting={isResolving}
         staffName={staffName}
       />
+
+      {/* Report Moderation Modal Dialog */}
+      {moderatingReport && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+          <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-5 space-y-4 border border-[#DFE6F0]">
+            <div className="flex items-center justify-between border-b border-[#DFE6F0] pb-3">
+              <h3 className="text-sm font-bold text-[#102454]">
+                Moderate Report #{moderatingReport.id}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setModeratingReport(null)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block font-semibold text-[#334155] mb-1">
+                  Public Advisory Note (shown to students)
+                </label>
+                <textarea
+                  value={moderationNote}
+                  onChange={(e) => setModerationNote(e.target.value)}
+                  placeholder="e.g. Plumber dispatched, parts arriving tomorrow..."
+                  rows={3}
+                  maxLength={500}
+                  className="w-full p-2 border border-slate-300 rounded-lg text-xs focus:ring-1 focus:ring-[#102454] focus:border-[#102454]"
+                />
+                <p className="text-[10px] text-slate-500 mt-0.5">
+                  {moderationNote.length}/500 characters
+                </p>
+              </div>
+
+              <div className="flex items-start gap-2 pt-1">
+                <input
+                  type="checkbox"
+                  id="redact-desc"
+                  checked={isRedacted}
+                  onChange={(e) => setIsRedacted(e.target.checked)}
+                  className="mt-0.5 rounded border-slate-300 text-[#102454] focus:ring-[#102454]"
+                />
+                <label htmlFor="redact-desc" className="text-xs text-[#334155] cursor-pointer">
+                  <span className="font-semibold block">Redact student description</span>
+                  <span className="text-[11px] text-slate-500">
+                    Hides the student description from the public dashboard if it contains sensitive or inappropriate details.
+                  </span>
+                </label>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#DFE6F0]">
+              <button
+                type="button"
+                onClick={() => setModeratingReport(null)}
+                disabled={isModerating}
+                className="px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveModeration}
+                disabled={isModerating}
+                className="px-4 py-1.5 text-xs font-semibold text-white bg-[#102454] hover:bg-[#183375] rounded-lg cursor-pointer disabled:opacity-50"
+              >
+                {isModerating ? 'Saving...' : 'Save Advisory'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
 from app.models import ReportStatus
 from app.core.rate_limit import report_rate_limiter
 
@@ -225,7 +226,7 @@ def test_resolve_already_resolved_report_endpoint(client: TestClient, sample_wat
         f"/api/reports/{report_id}/resolve",
         headers=staff_auth["headers"],
     )
-    assert res2.status_code == 400
+    assert res2.status_code == 409
     assert "already resolved" in res2.json()["detail"].lower()
 
 
@@ -236,3 +237,64 @@ def test_resolve_nonexistent_report_endpoint(client: TestClient, staff_auth: dic
         headers=staff_auth["headers"],
     )
     assert res.status_code == 404
+
+
+def test_reports_pagination_truncation_bug_regression(client: TestClient, db: Session):
+    """
+    Regression test documenting the pagination limit bug:
+    1 old unresolved report + 101 newer resolved reports.
+    Default GET /api/reports (limit=100, ordered by reported_at desc) omits the old unresolved report.
+    GET /api/reports?status=reported_unavailable correctly includes it.
+    """
+    from datetime import datetime, timezone, timedelta
+    from app.models.water_point import WaterPoint
+    from app.models.report import IssueReport, ReportStatus
+
+    base_time = datetime(2026, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
+
+    # 1 water point with an old unresolved report
+    wp_old = WaterPoint(name="Old Station", location="Old Wing")
+    db.add(wp_old)
+    db.flush()
+
+    old_report = IssueReport(
+        water_point_id=wp_old.id,
+        description="Old unresolved leak",
+        status=ReportStatus.REPORTED_UNAVAILABLE.value,
+        reported_at=base_time - timedelta(days=10),
+    )
+    db.add(old_report)
+
+    # 101 other water points with newer resolved reports
+    for i in range(101):
+        wp = WaterPoint(name=f"Station {i}", location=f"Wing {i}")
+        db.add(wp)
+        db.flush()
+        resolved_report = IssueReport(
+            water_point_id=wp.id,
+            description=f"Resolved issue {i}",
+            status=ReportStatus.STAFF_CONFIRMED_RESOLVED.value,
+            reported_at=base_time + timedelta(minutes=i),
+            resolved_at=base_time + timedelta(minutes=i, seconds=30),
+            resolved_by="Technician",
+        )
+        db.add(resolved_report)
+
+    db.commit()
+
+    # Default GET /api/reports returns 100 items by default (newest first).
+    # Because there are 101 newer resolved reports, the old unresolved report is omitted.
+    res_default = client.get("/api/reports")
+    assert res_default.status_code == 200
+    default_reports = res_default.json()
+    assert len(default_reports) == 100
+    report_ids = [r["id"] for r in default_reports]
+    assert old_report.id not in report_ids
+
+    # Querying specifically with status=reported_unavailable returns the old unresolved report
+    res_unresolved = client.get("/api/reports?status=reported_unavailable")
+    assert res_unresolved.status_code == 200
+    unresolved_reports = res_unresolved.json()
+    unresolved_ids = [r["id"] for r in unresolved_reports]
+    assert old_report.id in unresolved_ids
+

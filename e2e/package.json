@@ -1,0 +1,14 @@
+{
+  "name": "water-harbor-e2e",
+  "version": "1.0.0",
+  "description": "End-to-End browser test suite for Water Harbor (BL-4.3)",
+  "private": true,
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "test:ui": "playwright test --ui"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.42.1"
+  }
+}

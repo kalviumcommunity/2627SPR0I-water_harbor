@@ -1,8 +1,33 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MapPin, Clock, Wrench, ThumbsUp, Check, Camera } from 'lucide-react';
-import { formatRelativeTime } from '../utils/formatTime';
+import { formatRelativeTime, getReportAgeingTier } from '../utils/formatTime';
 import { formatWaterPointType, formatLocationPath } from '../lib/locationFilters';
+
+function getCardStatusMeta(serverStatus, activeReport, recentResolvedReport) {
+  if (serverStatus === 'reported_unavailable' || activeReport) {
+    return {
+      computedStatus: 'reported_unavailable',
+      statusLabel: 'Reported unavailable',
+      badgeStyle: 'bg-[#FDF2F2] text-[#B91C1C] border-[#F8C9C9]',
+      dotColor: 'bg-[#D94B4B]',
+    };
+  }
+  if (serverStatus === 'staff_confirmed_resolved' || recentResolvedReport) {
+    return {
+      computedStatus: 'staff_confirmed_resolved',
+      statusLabel: 'Staff-confirmed resolved',
+      badgeStyle: 'bg-[#EBF6EE] text-[#15803D] border-[#C6E7CF]',
+      dotColor: 'bg-[#2F8A57]',
+    };
+  }
+  return {
+    computedStatus: 'operational',
+    statusLabel: 'Operational',
+    badgeStyle: 'bg-[#F8FAFC] text-[#475569] border-[#DFE6F0]',
+    dotColor: 'bg-[#8C9CB3]',
+  };
+}
 
 /**
  * Refined WaterPointCard Component:
@@ -20,22 +45,12 @@ export function WaterPointCard({
 }) {
   const [confirming, setConfirming] = useState(false);
 
-  let computedStatus = 'no_recent_report';
-  let statusLabel = 'No recent report';
-  let badgeStyle = 'bg-[#F8FAFC] text-[#475569] border-[#DFE6F0]';
-  let dotColor = 'bg-[#8C9CB3]';
-
-  if (activeReport) {
-    computedStatus = 'reported_unavailable';
-    statusLabel = 'Reported unavailable';
-    badgeStyle = 'bg-[#FDF2F2] text-[#B91C1C] border-[#F8C9C9]';
-    dotColor = 'bg-[#D94B4B]';
-  } else if (recentResolvedReport) {
-    computedStatus = 'staff_confirmed_resolved';
-    statusLabel = 'Staff-confirmed resolved';
-    badgeStyle = 'bg-[#EBF6EE] text-[#15803D] border-[#C6E7CF]';
-    dotColor = 'bg-[#2F8A57]';
-  }
+  const serverStatus = waterPoint?.current_status;
+  const { computedStatus, statusLabel, badgeStyle, dotColor } = getCardStatusMeta(
+    serverStatus,
+    activeReport,
+    recentResolvedReport
+  );
 
   const locationPathLabel = formatLocationPath(waterPoint);
   const typeLabel = formatWaterPointType(waterPoint.type);
@@ -90,59 +105,79 @@ export function WaterPointCard({
         )}
 
         {/* Status Callout Box */}
-        {computedStatus === 'reported_unavailable' && activeReport && (
-          <div className="bg-[#FDF2F2]/60 border border-[#F8C9C9] rounded-lg p-3 mb-3.5 text-xs space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-semibold text-[#B91C1C] text-[11px] uppercase tracking-wider">
-                Reported Issue
-              </span>
-              {activeReport.confirmation_count > 0 && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white text-[#B91C1C] border border-[#F8C9C9]">
-                  {activeReport.confirmation_count} noticed
-                </span>
-              )}
-            </div>
-            <p className="text-[#334155] italic leading-relaxed">
-              &ldquo;{activeReport.description}&rdquo;
-            </p>
-            {activeReport.has_photo && (
-              <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-white border border-[#F8C9C9] text-[10px] font-medium text-[#5A6B87]">
-                <Camera className="w-3 h-3 text-[#B91C1C]" />
-                <span>Photo attached for facilities staff review</span>
-              </div>
-            )}
-            <div className="flex items-center justify-between gap-2 pt-0.5">
-              <div className="flex items-center gap-1 text-[11px] text-[#8C9CB3]">
-                <Clock className="w-3 h-3" />
-                <span>Reported {formatRelativeTime(activeReport.reported_at)}</span>
-              </div>
-              {onConfirmReport && (
-                <button
-                  type="button"
-                  onClick={handleConfirmClick}
-                  disabled={isConfirmed || confirming}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors ${
-                    isConfirmed
-                      ? 'bg-[#EBF6EE] text-[#15803D] border-[#C6E7CF] cursor-default'
-                      : 'bg-white text-[#102454] border-[#DFE6F0] hover:bg-[#EDF2F9] cursor-pointer'
-                  } disabled:opacity-75`}
-                >
-                  {isConfirmed ? (
-                    <>
-                      <Check className="w-3 h-3" />
-                      <span>Confirmed</span>
-                    </>
-                  ) : (
-                    <>
-                      <ThumbsUp className="w-3 h-3" />
-                      <span>{confirming ? 'Saving...' : "I've noticed this too"}</span>
-                    </>
+        {computedStatus === 'reported_unavailable' && activeReport && (() => {
+          const ageingTier = getReportAgeingTier(activeReport.reported_at);
+          return (
+            <div className="bg-[#FDF2F2]/60 border border-[#F8C9C9] rounded-lg p-3 mb-3.5 text-xs space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="font-semibold text-[#B91C1C] text-[11px] uppercase tracking-wider">
+                    Reported Issue
+                  </span>
+                  {ageingTier && (
+                    <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold border ${ageingTier.bgClass}`}>
+                      {ageingTier.label}
+                    </span>
                   )}
-                </button>
+                </div>
+                {activeReport.confirmation_count > 0 && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white text-[#B91C1C] border border-[#F8C9C9]">
+                    {activeReport.confirmations_capped || activeReport.confirmation_count >= 5
+                      ? '5+ noticed'
+                      : `${activeReport.confirmation_count} noticed`}
+                  </span>
+                )}
+              </div>
+              <p className="text-[#334155] italic leading-relaxed">
+                &ldquo;{activeReport.description}&rdquo;
+              </p>
+              {activeReport.public_note && (
+                <div className="bg-[#EFF6FF] border border-[#BFDBFE] rounded p-2 text-[11px] text-[#1E40AF]">
+                  <span className="font-semibold block text-[10px] uppercase tracking-wider text-[#1D4ED8] mb-0.5">
+                    Facilities Advisory
+                  </span>
+                  <span>{activeReport.public_note}</span>
+                </div>
               )}
+              {activeReport.has_photo && (
+                <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-white border border-[#F8C9C9] text-[10px] font-medium text-[#5A6B87]">
+                  <Camera className="w-3 h-3 text-[#B91C1C]" />
+                  <span>Photo attached for facilities staff review</span>
+                </div>
+              )}
+              <div className="flex items-center justify-between gap-2 pt-0.5">
+                <div className="flex items-center gap-1 text-[11px] text-[#8C9CB3]">
+                  <Clock className="w-3 h-3" />
+                  <span>Reported {formatRelativeTime(activeReport.reported_at)}</span>
+                </div>
+                {onConfirmReport && (
+                  <button
+                    type="button"
+                    onClick={handleConfirmClick}
+                    disabled={isConfirmed || confirming}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors ${
+                      isConfirmed
+                        ? 'bg-[#EBF6EE] text-[#15803D] border-[#C6E7CF] cursor-default'
+                        : 'bg-white text-[#102454] border-[#DFE6F0] hover:bg-[#EDF2F9] cursor-pointer'
+                    } disabled:opacity-75`}
+                  >
+                    {isConfirmed ? (
+                      <>
+                        <Check className="w-3 h-3" />
+                        <span>Confirmed</span>
+                      </>
+                    ) : (
+                      <>
+                        <ThumbsUp className="w-3 h-3" />
+                        <span>{confirming ? 'Saving...' : "I've noticed this too"}</span>
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {computedStatus === 'staff_confirmed_resolved' && recentResolvedReport && (
           <div className="bg-[#EBF6EE]/60 border border-[#C6E7CF] rounded-lg p-3 mb-3.5 text-xs space-y-1">
@@ -161,7 +196,7 @@ export function WaterPointCard({
           </div>
         )}
 
-        {computedStatus === 'no_recent_report' && (
+        {(computedStatus === 'no_recent_report' || computedStatus === 'operational') && (
           <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg p-2.5 mb-3.5 text-[11px] text-[#5A6B87] flex items-center gap-1.5">
             <Clock className="w-3 h-3 text-[#8C9CB3] shrink-0" />
             <span>No reports submitted recently. Standard schedule.</span>

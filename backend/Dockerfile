@@ -22,6 +22,10 @@ RUN pip install --no-cache-dir --prefix=/install/pkg -r requirements.txt
 # ── Stage 2: runtime image ──────────────────────────────────────────────────
 FROM python:3.12-slim AS runtime
 
+# Upgrade base packages to resolve known OS CVEs
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 # Copy installed packages from build stage
@@ -37,5 +41,8 @@ USER appuser
 
 EXPOSE 8000
 
-# Start Uvicorn; Alembic migration entrypoint is handled by docker-compose
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=3 \
+    CMD python -c "import urllib.request, os, sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:' + os.environ.get('PORT', '8000') + '/ready').getcode() == 200 else 1)"
+
+# Start Uvicorn honoring $PORT and worker concurrency ($WEB_CONCURRENCY / $UVICORN_WORKERS)
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers ${WEB_CONCURRENCY:-${UVICORN_WORKERS:-1}}"]

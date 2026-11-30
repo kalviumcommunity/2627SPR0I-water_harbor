@@ -11,6 +11,13 @@ class StaffAccount(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     identifier: Mapped[str] = mapped_column(String(100), unique=True, nullable=False, index=True)
     display_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    role: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default="admin",
+        server_default=text("'admin'"),
+        index=True,
+    )
     access_key_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     is_active: Mapped[bool] = mapped_column(
         Boolean,

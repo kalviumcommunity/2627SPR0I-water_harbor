@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useSearchParams, useNavigate, Link } from 'react-router-dom';
+import { useSearchParams, useNavigate, Link, useParams } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, ArrowLeft, Send, AlertTriangle, Info, Clock, Building2, Camera, X } from 'lucide-react';
 import { useApp } from '../context/useApp';
 import Chip from '../components/Chip';
@@ -22,13 +22,15 @@ const ALLOWED_PHOTO_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
  * Anonymous student issue submission with optional photo upload.
  */
 export function ReportPage() {
+  const { waterPointId } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { activeWaterPoints, activeReportsMap, addReport, error, loading } = useApp();
 
-  const prefilledWpId = searchParams.get('wp') || '';
+  const prefilledWpId = waterPointId || searchParams.get('wp') || '';
 
-  const [selectedWpId, setSelectedWpId] = useState('');
+  const [userSelectedWpId, setUserSelectedWpId] = useState(null);
+  const selectedWpId = userSelectedWpId ?? (prefilledWpId ? String(prefilledWpId) : '');
   const [description, setDescription] = useState('');
   const [selectedChip, setSelectedChip] = useState('');
   const [photoFile, setPhotoFile] = useState(null);
@@ -47,7 +49,6 @@ export function ReportPage() {
 
   const effectiveWpId =
     selectedWpId ||
-    prefilledWpId ||
     (activeWaterPoints.length > 0 ? String(activeWaterPoints[0].id) : '');
 
   const handleChipClick = (preset) => {
@@ -252,7 +253,7 @@ export function ReportPage() {
                 id="waterpoint-select"
                 value={effectiveWpId}
                 onChange={(e) => {
-                  setSelectedWpId(e.target.value);
+                  setUserSelectedWpId(e.target.value);
                   setFeedback(null);
                 }}
                 className="w-full px-3 py-2 bg-white text-[#102454] border border-[#DFE6F0] rounded-lg text-xs sm:text-sm font-medium focus:border-[#102454] focus:ring-1 focus:ring-[#102454] cursor-pointer"

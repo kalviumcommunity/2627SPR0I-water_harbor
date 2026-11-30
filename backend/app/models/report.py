@@ -2,6 +2,8 @@ import enum
 from datetime import datetime
 from typing import List, Optional, TYPE_CHECKING
 from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
     DateTime,
     ForeignKey,
     Index,
@@ -15,6 +17,7 @@ from sqlalchemy.sql import func
 from app.db.base import Base
 
 if TYPE_CHECKING:
+    from app.models.issue_event import IssueEvent
     from app.models.staff_account import StaffAccount
     from app.models.water_point import WaterPoint
 
@@ -91,6 +94,15 @@ class IssueReport(Base):
     photo_key: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     photo_content_type: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
 
+    # BL-5.8: Public facilities notes & description moderation
+    public_note: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    is_description_redacted: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        server_default=text("false"),
+        nullable=False,
+    )
+
     # Relationships
     water_point: Mapped["WaterPoint"] = relationship(
         "WaterPoint",
@@ -108,14 +120,44 @@ class IssueReport(Base):
         "ReportConfirmation",
         back_populates="report",
     )
+    events: Mapped[List["IssueEvent"]] = relationship(
+        "IssueEvent",
+        back_populates="report",
+        cascade="all, delete-orphan",
+        order_by="IssueEvent.created_at.desc()",
+    )
 
     # Constraints and Indexes:
-    # Partial unique index ensuring only one active unresolved report per water point at DB level
+    # BL-3.1 & BL-3.6: Performance indexes and relational check constraints
     __table_args__ = (
+        CheckConstraint(
+            "status IN ('reported_unavailable', 'staff_confirmed_resolved')",
+            name="ck_issue_reports_status",
+        ),
         Index(
             "uq_active_report_per_water_point",
             "water_point_id",
             unique=True,
+            postgresql_where=text("status = 'reported_unavailable'"),
+        ),
+        Index(
+            "ix_issue_reports_water_point_reported",
+            "water_point_id",
+            "reported_at",
+        ),
+        Index(
+            "ix_issue_reports_status_reported",
+            "status",
+            "reported_at",
+        ),
+        Index(
+            "ix_issue_reports_assigned_staff_status",
+            "assigned_staff_id",
+            "status",
+        ),
+        Index(
+            "ix_issue_reports_unresolved_queue",
+            "reported_at",
             postgresql_where=text("status = 'reported_unavailable'"),
         ),
     )

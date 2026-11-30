@@ -8,4 +8,9 @@ export default defineConfig({
     tailwindcss(),
     react(),
   ],
+  test: {
+    globals: true,
+    environment: 'jsdom',
+    include: ['tests/components/**/*.{test,spec}.{js,jsx}'],
+  },
 })

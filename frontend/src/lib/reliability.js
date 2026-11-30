@@ -125,24 +125,95 @@ export async function performStaffLogout({ apiStaffLogout, onSuccess, onError })
 }
 
 /**
- * Starts interval polling and returns an unmount cleanup function that
- * stops the interval and prevents further ticks.
+ * Granular optimistic rollback (BL-4.7a):
+ * Reverts ONLY the affected report item within the reports array upon resolution failure,
+ * preserving any concurrent modifications or additions to other reports.
+ */
+export function revertReportOptimisticUpdate(reports, targetReportId, originalReport) {
+  if (!Array.isArray(reports)) return [];
+  if (!originalReport) {
+    return reports.filter((r) => r.id !== targetReportId);
+  }
+  return reports.map((r) => (r.id === targetReportId ? originalReport : r));
+}
+
+/**
+ * Request sequence guard (BL-3.3a): tracks monotonically increasing request generations
+ * to ignore out-of-order/stale async responses.
+ */
+export function createRequestSequenceGuard() {
+  let latestSequence = 0;
+  return {
+    nextSequence() {
+      latestSequence += 1;
+      const current = latestSequence;
+      return {
+        sequence: current,
+        isLatest() {
+          return current === latestSequence;
+        },
+      };
+    },
+    getLatestSequence() {
+      return latestSequence;
+    },
+    reset() {
+      latestSequence = 0;
+    },
+  };
+}
+
+/**
+ * Starts interval polling with visibility awareness (BL-3.3a):
+ * - Pauses polling when the document is hidden (`document.hidden === true`).
+ * - Immediately refetches when visibility returns (`visibilitychange`) or window receives `focus`.
+ * - Clears timers and detaches event listeners on unmount.
  */
 export function startDashboardPolling(
   onTick,
   intervalMs = STAFF_REFRESH_INTERVAL_MS,
-  timers = globalThis
+  timers = globalThis,
+  doc = typeof document !== 'undefined' ? document : null,
+  win = typeof window !== 'undefined' ? window : null
 ) {
   let active = true;
   const intervalId = timers.setInterval(() => {
     if (!active) {
       return;
     }
+    if (doc && doc.hidden) {
+      return;
+    }
     void onTick();
   }, intervalMs);
+
+  const handleVisibilityChange = () => {
+    if (!active) return;
+    if (doc && !doc.hidden) {
+      void onTick();
+    }
+  };
+
+  const handleFocus = () => {
+    if (!active) return;
+    void onTick();
+  };
+
+  if (doc && typeof doc.addEventListener === 'function') {
+    doc.addEventListener('visibilitychange', handleVisibilityChange);
+  }
+  if (win && typeof win.addEventListener === 'function') {
+    win.addEventListener('focus', handleFocus);
+  }
 
   return () => {
     active = false;
     timers.clearInterval(intervalId);
+    if (doc && typeof doc.removeEventListener === 'function') {
+      doc.removeEventListener('visibilitychange', handleVisibilityChange);
+    }
+    if (win && typeof win.removeEventListener === 'function') {
+      win.removeEventListener('focus', handleFocus);
+    }
   };
 }
