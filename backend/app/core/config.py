@@ -39,6 +39,7 @@ class Settings(BaseSettings):
     # In development/test, an ephemeral CSPRNG fallback is generated per process if omitted.
     SESSION_SECRET_KEY: Optional[str] = None
     JWT_SECRET_KEY: Optional[str] = None
+    PARTICIPANT_HASH_SECRET: Optional[str] = None
     JWT_ALGORITHM: str = "HS256"
     STAFF_SESSION_EXPIRE_MINUTES: int = 60
     STAFF_SESSION_COOKIE_NAME: str = "wh_staff_session"
@@ -47,6 +48,9 @@ class Settings(BaseSettings):
     SESSION_COOKIE_SAMESITE: Literal["lax", "strict", "none"] = "lax"
 
     _ephemeral_session_secret: str = PrivateAttr(
+        default_factory=lambda: secrets.token_urlsafe(48)
+    )
+    _ephemeral_participant_secret: str = PrivateAttr(
         default_factory=lambda: secrets.token_urlsafe(48)
     )
 
@@ -112,7 +116,7 @@ class Settings(BaseSettings):
             return v.strip().lower()
         return v
 
-    @field_validator("SESSION_SECRET_KEY", "JWT_SECRET_KEY", mode="before")
+    @field_validator("SESSION_SECRET_KEY", "JWT_SECRET_KEY", "PARTICIPANT_HASH_SECRET", mode="before")
     @classmethod
     def strip_optional_secret(cls, v: Optional[str]) -> Optional[str]:
         if v is None:
@@ -132,6 +136,18 @@ class Settings(BaseSettings):
                 raise ValueError(
                     f"SESSION_SECRET_KEY must be explicitly configured in production "
                     f"and be at least {MIN_PRODUCTION_SESSION_SECRET_LENGTH} characters long."
+                )
+            if (
+                not self.PARTICIPANT_HASH_SECRET
+                or len(self.PARTICIPANT_HASH_SECRET) < MIN_PRODUCTION_SESSION_SECRET_LENGTH
+            ):
+                raise ValueError(
+                    f"PARTICIPANT_HASH_SECRET must be explicitly configured in production "
+                    f"and be at least {MIN_PRODUCTION_SESSION_SECRET_LENGTH} characters long."
+                )
+            if self.PARTICIPANT_HASH_SECRET == self.SESSION_SECRET_KEY:
+                raise ValueError(
+                    "PARTICIPANT_HASH_SECRET must not be identical to SESSION_SECRET_KEY."
                 )
             if self.SESSION_COOKIE_SECURE is False:
                 raise ValueError(
@@ -181,6 +197,22 @@ class Settings(BaseSettings):
         if self.JWT_SECRET_KEY:
             return self.JWT_SECRET_KEY
         return self._ephemeral_session_secret
+
+    @property
+    def participant_hash_secret(self) -> str:
+        """
+        BL-2.10: Return the dedicated secret used for student participant token HMAC hashing.
+        In production, requires explicit PARTICIPANT_HASH_SECRET distinct from SESSION_SECRET_KEY.
+        In development/test, falls back to process-isolated ephemeral secret if omitted.
+        """
+        if self.ENVIRONMENT == "production":
+            if not self.PARTICIPANT_HASH_SECRET:
+                raise ValueError("PARTICIPANT_HASH_SECRET is required in production.")
+            return self.PARTICIPANT_HASH_SECRET
+
+        if self.PARTICIPANT_HASH_SECRET:
+            return self.PARTICIPANT_HASH_SECRET
+        return self._ephemeral_participant_secret
 
     @property
     def sqlalchemy_database_uri(self) -> str:
