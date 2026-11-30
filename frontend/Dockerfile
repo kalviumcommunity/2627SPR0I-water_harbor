@@ -26,7 +26,10 @@ RUN npm run build
 
 
 # ── Stage 2: Nginx static server ────────────────────────────────────────────
-FROM nginx:1.27-alpine AS runtime
+FROM nginx:alpine AS runtime
+
+# Upgrade Alpine base packages to resolve known OS CVEs
+RUN apk update && apk upgrade --no-cache
 
 # Remove default nginx config
 RUN rm /etc/nginx/conf.d/default.conf

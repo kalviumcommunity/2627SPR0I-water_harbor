@@ -22,6 +22,10 @@ RUN pip install --no-cache-dir --prefix=/install/pkg -r requirements.txt
 # ── Stage 2: runtime image ──────────────────────────────────────────────────
 FROM python:3.12-slim AS runtime
 
+# Upgrade base packages to resolve known OS CVEs
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 # Copy installed packages from build stage
