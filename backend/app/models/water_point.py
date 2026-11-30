@@ -3,6 +3,7 @@ from datetime import datetime
 from typing import List, Optional, TYPE_CHECKING
 from sqlalchemy import (
     Boolean,
+    CheckConstraint,
     DateTime,
     ForeignKey,
     Integer,
@@ -68,6 +69,13 @@ class WaterPoint(Base):
     campus_location: Mapped[Optional["CampusLocation"]] = relationship(
         "CampusLocation",
         back_populates="water_points",
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "type IS NULL OR type IN ('water_cooler', 'bottle_filler', 'drinking_fountain', 'purifier', 'dispenser', 'tap', 'other')",
+            name="ck_water_points_type",
+        ),
     )
 
     # Relationships - preserve historical reports; do not delete old reports

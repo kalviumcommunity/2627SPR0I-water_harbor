@@ -2,6 +2,7 @@ import enum
 from datetime import datetime
 from typing import List, Optional, TYPE_CHECKING
 from sqlalchemy import (
+    CheckConstraint,
     DateTime,
     ForeignKey,
     Index,
@@ -110,8 +111,12 @@ class IssueReport(Base):
     )
 
     # Constraints and Indexes:
-    # BL-3.1: High-cardinality composite and partial performance indexes
+    # BL-3.1 & BL-3.6: Performance indexes and relational check constraints
     __table_args__ = (
+        CheckConstraint(
+            "status IN ('reported_unavailable', 'staff_confirmed_resolved')",
+            name="ck_issue_reports_status",
+        ),
         Index(
             "uq_active_report_per_water_point",
             "water_point_id",
