@@ -18,7 +18,7 @@ import { useApp } from '../context/useApp';
 import RepairDialog from '../components/RepairDialog';
 import CampusLocationManager from '../components/staff/CampusLocationManager';
 import WaterPointManager from '../components/staff/WaterPointManager';
-import { formatRelativeTime, formatDateTime } from '../utils/formatTime';
+import { formatRelativeTime, formatDateTime, getReportAgeingTier } from '../utils/formatTime';
 import { STAFF_REFRESH_INTERVAL_MS, startDashboardPolling } from '../lib/reliability';
 import { formatWaterPointType } from '../lib/locationFilters';
 import { getReportPhotoUrl } from '../lib/api';
@@ -521,6 +521,7 @@ export function StaffDashboard() {
                         const photoUrl = report.has_photo
                           ? getReportPhotoUrl(report.photo_url)
                           : null;
+                        const ageingTier = getReportAgeingTier(report.reported_at);
 
                         return (
                           <div
@@ -559,6 +560,12 @@ export function StaffDashboard() {
                                   <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#102454] bg-[#EDF2F9] px-2 py-0.5 rounded border border-[#DFE6F0]">
                                     <ThumbsUp className="w-3 h-3" />
                                     {report.confirmation_count} confirmed
+                                  </span>
+                                )}
+                                {ageingTier && (
+                                  <span className={`inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded border ${ageingTier.bgClass}`}>
+                                    <Clock className="w-3 h-3" />
+                                    {ageingTier.label}
                                   </span>
                                 )}
                               </div>

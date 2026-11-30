@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MapPin, Clock, Wrench, ThumbsUp, Check, Camera } from 'lucide-react';
-import { formatRelativeTime } from '../utils/formatTime';
+import { formatRelativeTime, getReportAgeingTier } from '../utils/formatTime';
 import { formatWaterPointType, formatLocationPath } from '../lib/locationFilters';
 
 /**
@@ -96,61 +96,71 @@ export function WaterPointCard({
         )}
 
         {/* Status Callout Box */}
-        {computedStatus === 'reported_unavailable' && activeReport && (
-          <div className="bg-[#FDF2F2]/60 border border-[#F8C9C9] rounded-lg p-3 mb-3.5 text-xs space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-semibold text-[#B91C1C] text-[11px] uppercase tracking-wider">
-                Reported Issue
-              </span>
-              {activeReport.confirmation_count > 0 && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white text-[#B91C1C] border border-[#F8C9C9]">
-                  {activeReport.confirmations_capped || activeReport.confirmation_count >= 5
-                    ? '5+ noticed'
-                    : `${activeReport.confirmation_count} noticed`}
-                </span>
-              )}
-            </div>
-            <p className="text-[#334155] italic leading-relaxed">
-              &ldquo;{activeReport.description}&rdquo;
-            </p>
-            {activeReport.has_photo && (
-              <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-white border border-[#F8C9C9] text-[10px] font-medium text-[#5A6B87]">
-                <Camera className="w-3 h-3 text-[#B91C1C]" />
-                <span>Photo attached for facilities staff review</span>
-              </div>
-            )}
-            <div className="flex items-center justify-between gap-2 pt-0.5">
-              <div className="flex items-center gap-1 text-[11px] text-[#8C9CB3]">
-                <Clock className="w-3 h-3" />
-                <span>Reported {formatRelativeTime(activeReport.reported_at)}</span>
-              </div>
-              {onConfirmReport && (
-                <button
-                  type="button"
-                  onClick={handleConfirmClick}
-                  disabled={isConfirmed || confirming}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors ${
-                    isConfirmed
-                      ? 'bg-[#EBF6EE] text-[#15803D] border-[#C6E7CF] cursor-default'
-                      : 'bg-white text-[#102454] border-[#DFE6F0] hover:bg-[#EDF2F9] cursor-pointer'
-                  } disabled:opacity-75`}
-                >
-                  {isConfirmed ? (
-                    <>
-                      <Check className="w-3 h-3" />
-                      <span>Confirmed</span>
-                    </>
-                  ) : (
-                    <>
-                      <ThumbsUp className="w-3 h-3" />
-                      <span>{confirming ? 'Saving...' : "I've noticed this too"}</span>
-                    </>
+        {computedStatus === 'reported_unavailable' && activeReport && (() => {
+          const ageingTier = getReportAgeingTier(activeReport.reported_at);
+          return (
+            <div className="bg-[#FDF2F2]/60 border border-[#F8C9C9] rounded-lg p-3 mb-3.5 text-xs space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="font-semibold text-[#B91C1C] text-[11px] uppercase tracking-wider">
+                    Reported Issue
+                  </span>
+                  {ageingTier && (
+                    <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold border ${ageingTier.bgClass}`}>
+                      {ageingTier.label}
+                    </span>
                   )}
-                </button>
+                </div>
+                {activeReport.confirmation_count > 0 && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white text-[#B91C1C] border border-[#F8C9C9]">
+                    {activeReport.confirmations_capped || activeReport.confirmation_count >= 5
+                      ? '5+ noticed'
+                      : `${activeReport.confirmation_count} noticed`}
+                  </span>
+                )}
+              </div>
+              <p className="text-[#334155] italic leading-relaxed">
+                &ldquo;{activeReport.description}&rdquo;
+              </p>
+              {activeReport.has_photo && (
+                <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-white border border-[#F8C9C9] text-[10px] font-medium text-[#5A6B87]">
+                  <Camera className="w-3 h-3 text-[#B91C1C]" />
+                  <span>Photo attached for facilities staff review</span>
+                </div>
               )}
+              <div className="flex items-center justify-between gap-2 pt-0.5">
+                <div className="flex items-center gap-1 text-[11px] text-[#8C9CB3]">
+                  <Clock className="w-3 h-3" />
+                  <span>Reported {formatRelativeTime(activeReport.reported_at)}</span>
+                </div>
+                {onConfirmReport && (
+                  <button
+                    type="button"
+                    onClick={handleConfirmClick}
+                    disabled={isConfirmed || confirming}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors ${
+                      isConfirmed
+                        ? 'bg-[#EBF6EE] text-[#15803D] border-[#C6E7CF] cursor-default'
+                        : 'bg-white text-[#102454] border-[#DFE6F0] hover:bg-[#EDF2F9] cursor-pointer'
+                    } disabled:opacity-75`}
+                  >
+                    {isConfirmed ? (
+                      <>
+                        <Check className="w-3 h-3" />
+                        <span>Confirmed</span>
+                      </>
+                    ) : (
+                      <>
+                        <ThumbsUp className="w-3 h-3" />
+                        <span>{confirming ? 'Saving...' : "I've noticed this too"}</span>
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {computedStatus === 'staff_confirmed_resolved' && recentResolvedReport && (
           <div className="bg-[#EBF6EE]/60 border border-[#C6E7CF] rounded-lg p-3 mb-3.5 text-xs space-y-1">
