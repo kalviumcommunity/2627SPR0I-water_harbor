@@ -2,35 +2,50 @@ const { test, expect } = require('@playwright/test');
 
 test.describe('Visibility-Aware Polling and Offline Resilience (BL-4.3)', () => {
   test('Dashboard pauses polling when document is hidden', async ({ page }) => {
-    await page.goto('/');
+    const isPollingRequest = (request) => {
+      if (request.method() !== 'GET') return false;
+      const pathname = new URL(request.url()).pathname;
+      return pathname === '/api/water-points' || pathname === '/api/reports';
+    };
 
-    // Track network requests to water-points or reports
+    // Wait for initial session check, dashboard fetches, and render to settle before hiding
+    await page.goto('/', { waitUntil: 'networkidle' });
+    const cards = page.locator('[data-testid="water-point-card"], .water-point-card, article');
+    await expect(cards.first()).toBeVisible();
+    await page.waitForLoadState('networkidle');
+
+    // Count only polling endpoints after initial load has settled
     let pollCountWhileHidden = 0;
-    page.on('request', (request) => {
-      if (request.url().includes('/api/water-points') || request.url().includes('/api/reports')) {
+    const onRequest = (request) => {
+      if (isPollingRequest(request)) {
         pollCountWhileHidden++;
       }
-    });
+    };
+    page.on('request', onRequest);
 
-    // Simulate page visibility hidden
+    // Simulate page visibility hidden using both document.hidden and document.visibilityState
+    // (startDashboardPolling checks document.hidden on visibilitychange and interval ticks)
     await page.evaluate(() => {
-      Object.defineProperty(document, 'visibilityState', { value: 'hidden', writable: true });
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
       document.dispatchEvent(new Event('visibilitychange'));
     });
 
-    // Reset counter and wait 5 seconds (default poll interval is 15s-30s, but ensure no spurious rapid polls fire)
-    pollCountWhileHidden = 0;
+    // Because initial fetches settled before hiding, strictly 0 polling requests should fire
+    // while the document is hidden (neither on the hide event nor during the wait window).
     await page.waitForTimeout(3000);
+    expect(pollCountWhileHidden).toBe(0);
 
-    expect(pollCountWhileHidden).toBeLessThanOrEqual(1);
+    page.off('request', onRequest);
 
-    // Simulate document visible again
+    // Simulate document becoming visible again and verify polling resumes immediately
+    const resumeRequestPromise = page.waitForRequest(isPollingRequest);
     await page.evaluate(() => {
-      Object.defineProperty(document, 'visibilityState', { value: 'visible', writable: true });
+      Object.defineProperty(document, 'hidden', { value: false, configurable: true });
+      Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
       document.dispatchEvent(new Event('visibilitychange'));
     });
-
-    await page.waitForTimeout(1000);
+    await resumeRequestPromise;
   });
 
   test('Handles simulated offline network gracefully', async ({ page, context }) => {
