@@ -204,7 +204,48 @@ Where:
 
 ---
 
-## 5. Faculty-Approved Host
+## 5. Optional WhatsApp Reporting Integration (Meta WhatsApp Cloud API)
+
+Students can report unavailable water points via WhatsApp without creating an account. The integration is **disabled by default** (`WHATSAPP_ENABLED=false`) and does not affect local development or tests until credentials are configured.
+
+### Student Message Workflow
+
+1. Student sends a WhatsApp text message in the format:
+   ```text
+   <Campus Location> - <Issue description>
+   ```
+   (Delimiters `-`, `:`, `|`, or a newline are also supported.)
+2. The backend verifies Meta's `X-Hub-Signature-256` HMAC-SHA256 signature on `POST /api/webhooks/whatsapp`.
+3. The location is matched strictly against active campus water points. If the location is missing, unknown, or matches multiple stations ambiguously, the system **never guesses** and replies asking the student to clarify.
+4. Valid reports are created through the same `report_service` and stored in PostgreSQL (`issue_reports`) with `source="whatsapp"` so they appear immediately on the public board and staff dashboard alongside website reports (`source="web"`).
+5. Webhook retries are deduplicated by a database unique constraint on Meta's message ID (`external_message_id`).
+6. The backend replies via the Meta Graph API with the report reference (`Report #<id>`). Raw student phone numbers are **never persisted** and private message contents are **never logged**.
+
+### Required Environment Variables
+
+Configure these in your `.env` or deployment environment:
+
+| Variable | Description |
+|---|---|
+| `WHATSAPP_ENABLED` | Set to `true` to enable webhook endpoints (default: `false`) |
+| `WHATSAPP_VERIFY_TOKEN` | Secret string you choose and paste into Meta App Dashboard → WhatsApp → Configuration |
+| `WHATSAPP_APP_SECRET` | Meta App Secret (used to verify `X-Hub-Signature-256` on incoming POST webhooks) |
+| `WHATSAPP_ACCESS_TOKEN` | Permanent System User access token (or temporary dev token) with `whatsapp_business_messaging` permission |
+| `WHATSAPP_PHONE_NUMBER_ID` | Phone Number ID from Meta Developer Portal → WhatsApp → API Setup |
+| `WHATSAPP_API_VERSION` | Meta Graph API version (default: `v21.0`) |
+
+### Meta Developer Portal Configuration
+
+1. Expose your HTTPS backend URL (or same-origin Nginx URL) so Meta can reach `/api/webhooks/whatsapp`.
+2. In **Meta Developer Portal → App → WhatsApp → Configuration**:
+   - **Callback URL:** `https://<your-domain>/api/webhooks/whatsapp`
+   - **Verify Token:** exact value of `WHATSAPP_VERIFY_TOKEN`
+   - Click **Verify and Save** (triggers `GET /api/webhooks/whatsapp`).
+3. Subscribe to the **`messages`** webhook field.
+
+---
+
+## 6. Faculty-Approved Host
 
 Pending confirmation from the faculty.
 
@@ -213,6 +254,13 @@ The host will be updated to one of the approved options:
 - Oracle Cloud free tier
 - Campus VM
 
-## 6. Payment Declaration
+## 7. Payment Declaration
 
 No payment card or paid plan was used for this setup. All components run on free-tier, open-source containerized infrastructure.
+
+
+access:
+
+CHR-Priya-Admin-2026!Water84
+CHR-Raushan-Tech-2026!Board71
+CHR-Ashwin-Tech-2026!Campus53

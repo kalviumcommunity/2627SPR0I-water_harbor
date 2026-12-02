@@ -65,8 +65,13 @@ export function StaffAccountManager({ currentStaffId }) {
       return;
     }
 
-    if (form.access_key.length < 6) {
-      setError('Access key must be at least 6 characters long.');
+    if (form.access_key !== form.access_key.trim()) {
+      setError('Access key must not have leading or trailing whitespace.');
+      return;
+    }
+
+    if (form.access_key.length < 12) {
+      setError('Access key must be at least 12 characters long.');
       return;
     }
 
@@ -218,9 +223,9 @@ export function StaffAccountManager({ currentStaffId }) {
                 type="password"
                 value={form.access_key}
                 onChange={(e) => setForm({ ...form, access_key: e.target.value })}
-                placeholder="Minimum 6 characters"
+                placeholder="Minimum 12 characters"
                 required
-                minLength={6}
+                minLength={12}
                 className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-1 focus:ring-[#102454] focus:border-[#102454]"
               />
               <span className="text-[10px] text-slate-500 mt-0.5 block">

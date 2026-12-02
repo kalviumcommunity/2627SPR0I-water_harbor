@@ -8,6 +8,7 @@ import { STAFF_REFRESH_INTERVAL_MS, startDashboardPolling } from '../lib/reliabi
 import {
   WATER_POINT_TYPE_OPTIONS,
   filterWaterPointsStructured,
+  getFloorFilterOptions,
 } from '../lib/locationFilters';
 
 /**
@@ -49,10 +50,14 @@ export function DirectoryPage() {
     () => campusLocations.filter((l) => l.location_type === 'block'),
     [campusLocations]
   );
-  const floors = useMemo(
-    () => campusLocations.filter((l) => l.location_type === 'floor'),
-    [campusLocations]
+  const floorOptions = useMemo(
+    () => getFloorFilterOptions(campusLocations, selectedBlockId),
+    [campusLocations, selectedBlockId]
   );
+  const effectiveFloorId =
+    selectedFloorId !== 'ALL' && !floorOptions.some((f) => f.value === selectedFloorId)
+      ? 'ALL'
+      : selectedFloorId;
   const buildings = useMemo(
     () =>
       campusLocations.filter(
@@ -69,7 +74,7 @@ export function DirectoryPage() {
   );
 
   const hasStructuredFilters =
-    blocks.length > 0 || floors.length > 0 || buildings.length > 0 || areas.length > 0;
+    blocks.length > 0 || floorOptions.length > 0 || buildings.length > 0 || areas.length > 0;
 
   const filteredWaterPoints = useMemo(() => {
     return filterWaterPointsStructured({
@@ -79,7 +84,7 @@ export function DirectoryPage() {
       resolvedReportsMap,
       activeFilter,
       selectedBlockId,
-      selectedFloorId,
+      selectedFloorId: effectiveFloorId,
       selectedBuildingId,
       selectedAreaId,
       selectedType,
@@ -93,7 +98,7 @@ export function DirectoryPage() {
     resolvedReportsMap,
     activeFilter,
     selectedBlockId,
-    selectedFloorId,
+    effectiveFloorId,
     selectedBuildingId,
     selectedAreaId,
     selectedType,
@@ -103,7 +108,7 @@ export function DirectoryPage() {
   const anyFilterActive =
     activeFilter !== 'all' ||
     selectedBlockId !== 'ALL' ||
-    selectedFloorId !== 'ALL' ||
+    effectiveFloorId !== 'ALL' ||
     selectedBuildingId !== 'ALL' ||
     selectedAreaId !== 'ALL' ||
     selectedType !== 'ALL' ||
@@ -138,7 +143,7 @@ export function DirectoryPage() {
           </h1>
 
           <p className="text-sm sm:text-base text-[#CBD5E1] max-w-xl mx-auto font-normal leading-relaxed">
-            Real status updates reported by students and confirmed by campus facilities. Find working hydration stations across campus.
+            Human-reported status updates from students and campus facilities. Check recent issue notices before heading to a station.
           </p>
 
           <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
@@ -171,7 +176,7 @@ export function DirectoryPage() {
                 Campus Overview
               </h2>
               <p className="text-xs text-[#5A6B87]">
-                Live availability status across campus facilities
+                Latest human-reported status across campus facilities (not sensor-verified)
               </p>
             </div>
             <div className="text-[11px] text-[#8C9CB3] font-medium hidden sm:block">
@@ -194,7 +199,7 @@ export function DirectoryPage() {
               label="Staff Resolved"
               count={stats.staffConfirmedResolved}
               type="resolved"
-              description="Inspected and functional"
+              description="Staff confirmed issue addressed"
               active={activeFilter === 'resolved'}
               onClick={() => setActiveFilter('resolved')}
             />
@@ -209,10 +214,10 @@ export function DirectoryPage() {
             />
             <StatusTile
               id="filter-tile-none"
-              label="No Recent Report"
+              label="Unknown / No Recent Report"
               count={stats.noRecentReport}
               type="none"
-              description="Standard campus routine"
+              description="No current issue report submitted"
               active={activeFilter === 'none'}
               onClick={() => setActiveFilter('none')}
             />
@@ -373,15 +378,15 @@ export function DirectoryPage() {
 
                 <select
                   aria-label="Filter by floor"
-                  value={selectedFloorId}
+                  value={effectiveFloorId}
                   onChange={(e) => setSelectedFloorId(e.target.value)}
-                  disabled={floors.length === 0}
+                  disabled={floorOptions.length === 0}
                   className="py-1.5 px-2.5 bg-[#F8FAFC] text-[#102454] border border-[#DFE6F0] rounded-lg text-xs font-medium focus:bg-white focus:border-[#102454] cursor-pointer disabled:opacity-50"
                 >
                   <option value="ALL">All Floors</option>
-                  {floors.map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {f.name}
+                  {floorOptions.map((f) => (
+                    <option key={f.value} value={f.value}>
+                      {f.label}
                     </option>
                   ))}
                 </select>

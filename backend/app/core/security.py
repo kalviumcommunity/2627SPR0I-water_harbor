@@ -39,6 +39,21 @@ def verify_access_key(plain_key: str, key_hash: str) -> bool:
         return False
 
 
+def is_access_key_in_use(
+    db: Session,
+    plain_key: str,
+    exclude_id: Optional[int] = None,
+) -> bool:
+    """Return True if any existing staff account already uses the given access key."""
+    query = db.query(StaffAccount)
+    if exclude_id is not None:
+        query = query.filter(StaffAccount.id != exclude_id)
+    for existing in query.all():
+        if verify_access_key(plain_key, existing.access_key_hash):
+            return True
+    return False
+
+
 def authenticate_staff(
     db: Session,
     access_key: str,
@@ -338,6 +353,21 @@ def require_staff_session_with_csrf(
             detail="CSRF verification failed: missing or invalid X-CSRF-Token header.",
         )
 
+    return staff
+
+
+def require_admin_staff_read(
+    staff: StaffAccount = Depends(require_staff_session),
+) -> StaffAccount:
+    """
+    Restrict admin-only read endpoints (e.g. GET /api/staff/accounts) to admins
+    without requiring a CSRF header on safe GET requests.
+    """
+    if staff.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Administrative role required to view this resource.",
+        )
     return staff
 
 

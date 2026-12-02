@@ -1,0 +1,176 @@
+{
+  "campus_locations": [
+    {
+      "name": "Block 1",
+      "location_type": "block",
+      "floors": [
+        { "name": "Floor 1" },
+        { "name": "Floor 2" }
+      ]
+    },
+    {
+      "name": "Block 2",
+      "location_type": "block",
+      "floors": [
+        { "name": "Floor 1" },
+        { "name": "Floor 2" }
+      ]
+    },
+    {
+      "name": "Block 3",
+      "location_type": "block",
+      "floors": [
+        { "name": "Floor 1" },
+        { "name": "Floor 2" }
+      ]
+    },
+    {
+      "name": "Block 4",
+      "location_type": "block",
+      "floors": [
+        { "name": "Floor 1" },
+        { "name": "Floor 2" }
+      ]
+    },
+    {
+      "name": "Block 5",
+      "location_type": "block",
+      "floors": [
+        { "name": "Floor 1" },
+        { "name": "Floor 2" }
+      ]
+    },
+    {
+      "name": "Block 6",
+      "location_type": "block",
+      "floors": [
+        { "name": "Floor 1" },
+        { "name": "Floor 2" }
+      ]
+    },
+    {
+      "name": "Canteen",
+      "location_type": "facility"
+    },
+    {
+      "name": "Library",
+      "location_type": "facility"
+    },
+    {
+      "name": "Sports Ground",
+      "location_type": "facility"
+    },
+    {
+      "name": "Auditorium",
+      "location_type": "facility"
+    },
+    {
+      "name": "Administration Office",
+      "location_type": "facility"
+    }
+  ],
+  "water_points": [
+    {
+      "name": "Block 1 - Floor 1",
+      "location": "Block 1, Floor 1",
+      "type": "dispenser",
+      "location_path": ["Block 1", "Floor 1"]
+    },
+    {
+      "name": "Block 1 - Floor 2",
+      "location": "Block 1, Floor 2",
+      "type": "dispenser",
+      "location_path": ["Block 1", "Floor 2"]
+    },
+    {
+      "name": "Block 2 - Floor 1",
+      "location": "Block 2, Floor 1",
+      "type": "dispenser",
+      "location_path": ["Block 2", "Floor 1"]
+    },
+    {
+      "name": "Block 2 - Floor 2",
+      "location": "Block 2, Floor 2",
+      "type": "dispenser",
+      "location_path": ["Block 2", "Floor 2"]
+    },
+    {
+      "name": "Block 3 - Floor 1",
+      "location": "Block 3, Floor 1",
+      "type": "dispenser",
+      "location_path": ["Block 3", "Floor 1"]
+    },
+    {
+      "name": "Block 3 - Floor 2",
+      "location": "Block 3, Floor 2",
+      "type": "dispenser",
+      "location_path": ["Block 3", "Floor 2"]
+    },
+    {
+      "name": "Block 4 - Floor 1",
+      "location": "Block 4, Floor 1",
+      "type": "dispenser",
+      "location_path": ["Block 4", "Floor 1"]
+    },
+    {
+      "name": "Block 4 - Floor 2",
+      "location": "Block 4, Floor 2",
+      "type": "dispenser",
+      "location_path": ["Block 4", "Floor 2"]
+    },
+    {
+      "name": "Block 5 - Floor 1",
+      "location": "Block 5, Floor 1",
+      "type": "dispenser",
+      "location_path": ["Block 5", "Floor 1"]
+    },
+    {
+      "name": "Block 5 - Floor 2",
+      "location": "Block 5, Floor 2",
+      "type": "dispenser",
+      "location_path": ["Block 5", "Floor 2"]
+    },
+    {
+      "name": "Block 6 - Floor 1",
+      "location": "Block 6, Floor 1",
+      "type": "dispenser",
+      "location_path": ["Block 6", "Floor 1"]
+    },
+    {
+      "name": "Block 6 - Floor 2",
+      "location": "Block 6, Floor 2",
+      "type": "dispenser",
+      "location_path": ["Block 6", "Floor 2"]
+    },
+    {
+      "name": "Canteen",
+      "location": "Canteen",
+      "type": "dispenser",
+      "location_path": ["Canteen"]
+    },
+    {
+      "name": "Library",
+      "location": "Library",
+      "type": "dispenser",
+      "location_path": ["Library"]
+    },
+    {
+      "name": "Sports Ground",
+      "location": "Sports Ground",
+      "type": "dispenser",
+      "location_path": ["Sports Ground"]
+    },
+    {
+      "name": "Auditorium",
+      "location": "Auditorium",
+      "type": "dispenser",
+      "location_path": ["Auditorium"]
+    },
+    {
+      "name": "Administration Office",
+      "location": "Administration Office",
+      "type": "dispenser",
+      "location_path": ["Administration Office"]
+    }
+  ]
+}

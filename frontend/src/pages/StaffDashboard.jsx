@@ -234,7 +234,7 @@ export function StaffDashboard() {
             </h1>
 
             <p className="text-xs sm:text-sm text-[#CBD5E1] max-w-xl font-normal leading-relaxed">
-              Review real-time student issue notices, claim assignments, manage campus water points, and confirm repairs.
+              Review student-submitted issue notices, claim assignments, manage campus water points, and confirm repairs.
             </p>
           </div>
 
@@ -540,10 +540,10 @@ export function StaffDashboard() {
                         <CheckCircle2 className="w-6 h-6" />
                       </div>
                       <h3 className="text-sm sm:text-base font-bold text-[#102454] font-heading mb-1">
-                        All campus dispensers operational
+                        No unresolved issue reports
                       </h3>
                       <p className="text-xs text-[#5A6B87] max-w-sm mx-auto">
-                        Zero open notices reported by students or technicians. Good work!
+                        Zero open notices currently pending review in the queue.
                       </p>
                     </div>
                   ) : filteredUnresolvedQueue.length === 0 ? (
@@ -578,6 +578,11 @@ export function StaffDashboard() {
                                   <span className="w-1.5 h-1.5 rounded-full bg-[#D94B4B]" />
                                   Reported Unavailable
                                 </span>
+                                {report.source === 'whatsapp' && (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#EBF6EE] text-[#15803D] border border-[#C6E7CF]">
+                                    WhatsApp
+                                  </span>
+                                )}
                                 {isAssignedToMe && (
                                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#EDF2F9] text-[#102454] border border-[#CBD5E1]">
                                     <UserCheck className="w-3 h-3 text-[#2F8A57]" />
@@ -714,9 +719,21 @@ export function StaffDashboard() {
                               )}
 
                               {isAssignedToOther && (
-                                <span className="text-[11px] font-medium text-[#B45309]">
-                                  Locked by {assignedName || 'assigned staff'}
-                                </span>
+                                <div className="flex flex-col items-stretch md:items-end gap-2 w-full md:w-auto">
+                                  <span className="text-[11px] font-medium text-[#B45309]">
+                                    Locked by {assignedName || 'assigned staff'}
+                                  </span>
+                                  {isAdmin && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleUnclaim(report.id)}
+                                      disabled={unclaimingId === report.id}
+                                      className="w-full md:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 transition-colors cursor-pointer disabled:opacity-50"
+                                    >
+                                      <span>{unclaimingId === report.id ? 'Unclaiming...' : 'Admin Unclaim'}</span>
+                                    </button>
+                                  )}
+                                </div>
                               )}
                             </div>
                           </div>
@@ -757,10 +774,17 @@ export function StaffDashboard() {
                             className="bg-white border border-[#DFE6F0] rounded-xl p-4 sm:p-5 shadow-xs space-y-2.5"
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#EBF6EE] text-[#2F8A57] border border-[#D2EDD9]">
-                                <span className="w-1.5 h-1.5 rounded-full bg-[#2F8A57]" />
-                                Resolved
-                              </span>
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#EBF6EE] text-[#2F8A57] border border-[#D2EDD9]">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-[#2F8A57]" />
+                                  Resolved
+                                </span>
+                                {rep.source === 'whatsapp' && (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#EBF6EE] text-[#15803D] border border-[#C6E7CF]">
+                                    WhatsApp
+                                  </span>
+                                )}
+                              </div>
                               {rep.resolved_at && (
                                 <span className="text-[11px] text-[#5A6B87]">
                                   {formatRelativeTime(rep.resolved_at)}

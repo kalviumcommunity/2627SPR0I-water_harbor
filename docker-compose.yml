@@ -5,7 +5,7 @@ services:
     container_name: water_harbor_db
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-gowrish}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-waterharbor_dev}
       POSTGRES_DB: ${POSTGRES_DB:-waterpoint_db}
     ports:
@@ -13,7 +13,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-gowrish} -d ${POSTGRES_DB:-waterpoint_db}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-waterpoint_db}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -25,7 +25,7 @@ services:
     container_name: water_harbor_migrate
     restart: "no"
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-gowrish}:${POSTGRES_PASSWORD:-waterharbor_dev}@db:5432/${POSTGRES_DB:-waterpoint_db}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-waterharbor_dev}@db:5432/${POSTGRES_DB:-waterpoint_db}
     depends_on:
       db:
         condition: service_healthy
@@ -38,7 +38,25 @@ services:
     container_name: water_harbor_backend
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-gowrish}:${POSTGRES_PASSWORD:-waterharbor_dev}@db:5432/${POSTGRES_DB:-waterpoint_db}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-waterharbor_dev}@db:5432/${POSTGRES_DB:-waterpoint_db}
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      SESSION_SECRET_KEY: ${SESSION_SECRET_KEY:-}
+      PARTICIPANT_HASH_SECRET: ${PARTICIPANT_HASH_SECRET:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-["http://localhost:5173","http://127.0.0.1:5173","http://localhost:8000"]}
+      SAME_ORIGIN_DEPLOYMENT: ${SAME_ORIGIN_DEPLOYMENT:-true}
+      TRUSTED_PROXY_COUNT: ${TRUSTED_PROXY_COUNT:-1}
+      STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
+      LOCAL_STORAGE_DIR: /app/uploads
+      PHOTO_UPLOADS_ENABLED: ${PHOTO_UPLOADS_ENABLED:-true}
+      ENABLE_METRICS: ${ENABLE_METRICS:-true}
+      WHATSAPP_ENABLED: ${WHATSAPP_ENABLED:-false}
+      WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
+      WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
+      WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}
+      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+      WHATSAPP_API_VERSION: ${WHATSAPP_API_VERSION:-v21.0}
+    volumes:
+      - uploads_data:/app/uploads
     ports:
       - "8000:8000"
     healthcheck:
@@ -58,7 +76,7 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        VITE_API_URL: http://localhost:8000
+        VITE_API_URL: ${VITE_API_URL:-}
     container_name: water_harbor_frontend
     restart: unless-stopped
     ports:
@@ -68,4 +86,5 @@ services:
 
 volumes:
   postgres_data:
+  uploads_data:
 
