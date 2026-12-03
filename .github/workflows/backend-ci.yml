@@ -59,7 +59,7 @@ jobs:
         run: ruff check .
 
       - name: Run pip-audit vulnerability scan
-        run: pip-audit -r requirements.txt || true
+        run: pip-audit -r requirements.txt
 
       - name: Create test database
         env:

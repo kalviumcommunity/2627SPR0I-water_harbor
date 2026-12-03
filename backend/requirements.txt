@@ -1,13 +1,14 @@
 # FastAPI & ASGI server
-fastapi==0.115.6
-uvicorn[standard]==0.32.1
-python-multipart==0.0.19
+fastapi==0.165.0
+starlette==1.10.0
+uvicorn[standard]==0.55.0
+python-multipart==0.0.34
 
 # Validation & Settings
 pydantic==2.11.4
 pydantic-settings==2.6.1
 email-validator==2.2.0
-python-dotenv==1.2.1
+python-dotenv==1.2.4
 
 # Database & Migrations
 SQLAlchemy==2.0.36
@@ -15,9 +16,9 @@ alembic==1.15.2
 psycopg[binary]==3.2.9
 
 # Authentication & Password Hashing (Argon2id; bcrypt removed as unused)
-PyJWT==2.10.1
+PyJWT==2.15.1
 argon2-cffi==23.1.0
 
 # Image Validation & Object Storage
-Pillow==11.0.0
+Pillow==13.0.0
 boto3==1.35.81
