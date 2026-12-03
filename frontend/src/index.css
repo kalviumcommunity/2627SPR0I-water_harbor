@@ -1,138 +1,211 @@
 @import "tailwindcss";
 
 @theme {
-  --color-navy: #102454;
-  --color-navy-dark: #0b1736;
-  --color-navy-light: #162f6b;
-  --color-navy-subtle: #edf2f9;
+  /* Institutional Palette (kept compatible with existing token names) */
+  --color-navy: #142d55;
+  --color-navy-deep: #142d55;
+  --color-navy-dark: #0c2243;
+  --color-navy-light: #193c70;
+  --color-blue-institutional: #193c70;
+  --color-blue-royal: #28558a;
+  --color-navy-subtle: #eaf1fa;
+  --color-blue-tint: #eaf1fa;
 
-  --color-bg-canvas: #f3f6fc;
+  --color-bg-canvas: #f8f9fc;
+  --color-ivory: #fffdf8;
   --color-surface: #ffffff;
-  --color-border-ui: #dfe6f0;
-  --color-border-subtle: #edf2f7;
+  --color-border-ui: rgba(190, 175, 135, 0.22);
+  --color-border-subtle: #edf1f7;
 
-  --color-gold: #d6a63c;
-  --color-gold-hover: #c4962e;
-  --color-gold-subtle: #fef8eb;
+  --color-gold: #c4a45c;
+  --color-gold-grad-start: #b69a5b;
+  --color-gold-grad-end: #d0b46f;
+  --color-gold-hover: #b69a5b;
+  --color-gold-subtle: #f5f0e4;
+  --color-gold-pale: #f5f0e4;
 
-  --color-status-green: #2f8a57;
-  --color-status-green-bg: #ebf6ee;
-  --color-status-green-border: #c6e7cf;
+  --color-status-green: #25834c;
+  --color-status-green-bg: #e8f5ec;
+  --color-status-green-border: #c5e6cf;
 
-  --color-status-amber: #d58a00;
-  --color-status-amber-bg: #fef7ea;
-  --color-status-amber-border: #fce1b5;
+  --color-status-amber: #d6a52d;
+  --color-status-amber-bg: #fdf5e1;
+  --color-status-amber-border: #f3dfad;
 
-  --color-status-red: #d94b4b;
-  --color-status-red-bg: #fdf2f2;
-  --color-status-red-border: #f8c9c9;
+  --color-status-red: #c9574e;
+  --color-status-red-bg: #fbedeb;
+  --color-status-red-border: #f2cbc6;
 
-  --color-text-main: #102454;
-  --color-text-secondary: #5a6b87;
-  --color-text-muted: #8c9cb3;
+  --color-status-slate: #788397;
+
+  --color-text-main: #142d55;
+  --color-text-secondary: #526075;
+  --color-text-muted: #68758a;
 
   --font-heading: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
 :root {
-  --navy: #102454;
-  --navy-dark: #0b1736;
-  --bg-canvas: #f3f6fc;
-  --border-ui: #dfe6f0;
-  --gold: #d6a63c;
-  --green: #2f8a57;
-  --amber: #d58a00;
-  --red: #d94b4b;
-  --slate: #5a6b87;
+  --navy: #142d55;
+  --navy-dark: #0c2243;
+  --blue-institutional: #193c70;
+  --blue-royal: #28558a;
+  --bg-canvas: #f8f9fc;
+  --ivory: #fffdf8;
+  --border-ui: rgba(190, 175, 135, 0.22);
+  --gold: #c4a45c;
+  --gold-pale: #f5f0e4;
+  --blue-light: #eaf1fa;
+  --green: #25834c;
+  --green-tint: #e8f5ec;
+  --amber: #d6a52d;
+  --amber-tint: #fdf5e1;
+  --red: #c9574e;
+  --red-tint: #fbedeb;
+  --slate: #788397;
+  --muted: #68758a;
 }
 
 body {
   margin: 0;
   padding: 0;
   min-height: 100vh;
-  background-color: #f3f6fc;
-  color: #102454;
+  background-color: #f8f9fc;
+  color: #142d55;
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   letter-spacing: -0.011em;
 }
 
-h1, h2, h3, h4, h5, h6, .font-heading {
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  font-weight: 600;
-  letter-spacing: -0.025em;
+#root > div {
+  background-color: #f8f9fc;
+  color: #142d55;
 }
 
-/* Premium Card Architecture */
+h1, h2, h3, h4, h5, h6, .font-heading {
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* Institutional Card Surface */
 .wh-card {
-  background-color: #ffffff;
-  border: 1px solid #dfe6f0;
-  border-radius: 12px;
-  box-shadow: 0 1px 2px rgba(16, 36, 84, 0.04);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  background: linear-gradient(145deg, #ffffff, #fbfcfe);
+  border: 1px solid rgba(190, 175, 135, 0.22);
+  border-radius: 10px;
+  box-shadow:
+    0 2px 5px rgba(25, 45, 75, 0.035),
+    0 5px 14px rgba(25, 45, 75, 0.045);
+  transition:
+    transform 200ms ease,
+    border-color 200ms ease,
+    box-shadow 200ms ease;
 }
 
 .wh-card:hover {
-  border-color: #cbd5e1;
-  box-shadow: 0 4px 12px rgba(16, 36, 84, 0.06);
+  transform: translateY(-2px);
+  border-color: rgba(196, 164, 92, 0.55);
+  box-shadow:
+    0 4px 10px rgba(25, 45, 75, 0.055),
+    0 10px 22px rgba(25, 45, 75, 0.07);
 }
 
-/* Hero Section Gradient: refined dark navy depth */
+/* Hero Section Gradient: deep institutional navy */
 .wh-hero-gradient {
-  background: linear-gradient(145deg, #09132d 0%, #102454 55%, #15326f 100%);
+  background: linear-gradient(135deg, #0c2243 0%, #142d55 52%, #193c70 100%);
 }
 
-/* Subtle Interactive Controls */
-.wh-btn-primary {
-  background-color: #d6a63c;
-  color: #0b1736;
-  font-weight: 600;
-  border-radius: 9px;
-  transition: background-color 0.15s ease, transform 0.05s ease;
-}
-
-.wh-btn-primary:hover {
-  background-color: #c4962e;
-}
-
-.wh-btn-primary:active {
-  transform: translateY(1px);
-}
-
+/* Interactive Buttons */
+.wh-btn-primary,
 .wh-btn-navy {
-  background-color: #102454;
+  background: linear-gradient(135deg, #193c70, #28558a);
   color: #ffffff;
   font-weight: 600;
-  border-radius: 9px;
-  transition: background-color 0.15s ease, transform 0.05s ease;
+  border-radius: 7px;
+  box-shadow: 0 2px 6px rgba(25, 60, 112, 0.18);
+  transition:
+    filter 180ms ease,
+    transform 180ms ease,
+    box-shadow 180ms ease;
 }
 
+.wh-btn-primary:hover,
 .wh-btn-navy:hover {
-  background-color: #162f6b;
+  filter: brightness(1.07);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(25, 60, 112, 0.24);
 }
 
+.wh-btn-primary:active,
 .wh-btn-navy:active {
-  transform: translateY(1px);
+  transform: translateY(0);
+}
+
+.wh-btn-gold {
+  background: linear-gradient(135deg, #b69a5b, #d0b46f);
+  color: #ffffff;
+  text-shadow: 0 1px 1.5px rgba(20, 45, 85, 0.28);
+  font-weight: 600;
+  border-radius: 6px;
+  box-shadow: 0 2px 6px rgba(182, 154, 91, 0.20);
+  transition:
+    filter 180ms ease,
+    transform 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.wh-btn-gold:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(182, 154, 91, 0.32);
+}
+
+.wh-btn-gold:active {
+  transform: translateY(0);
 }
 
 .wh-btn-secondary {
   background-color: #ffffff;
-  color: #102454;
-  border: 1px solid #dfe6f0;
-  font-weight: 500;
-  border-radius: 9px;
-  transition: all 0.15s ease;
+  color: #142d55;
+  border: 1px solid rgba(190, 175, 135, 0.42);
+  font-weight: 600;
+  border-radius: 7px;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    transform 180ms ease,
+    box-shadow 180ms ease;
 }
 
 .wh-btn-secondary:hover {
-  background-color: #f8fafc;
-  border-color: #cbd5e1;
+  background-color: #fffdf8;
+  border-color: rgba(196, 164, 92, 0.65);
+  transform: translateY(-1px);
 }
 
 /* Accessible focus ring */
 :focus-visible {
-  outline: 2px solid #102454;
+  outline: 2px solid #193c70;
   outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .wh-card:hover,
+  .wh-btn-primary:hover,
+  .wh-btn-navy:hover,
+  .wh-btn-gold:hover,
+  .wh-btn-secondary:hover {
+    transform: none !important;
+  }
 }
