@@ -230,18 +230,21 @@ Configure these in your `.env` or deployment environment:
 | `WHATSAPP_ENABLED` | Set to `true` to enable webhook endpoints (default: `false`) |
 | `WHATSAPP_VERIFY_TOKEN` | Secret string you choose and paste into Meta App Dashboard → WhatsApp → Configuration |
 | `WHATSAPP_APP_SECRET` | Meta App Secret (used to verify `X-Hub-Signature-256` on incoming POST webhooks) |
-| `WHATSAPP_ACCESS_TOKEN` | Permanent System User access token (or temporary dev token) with `whatsapp_business_messaging` permission |
+| `WHATSAPP_ACCESS_TOKEN` | Permanent System User access token with `whatsapp_business_messaging` permission (never use a 24-hour temporary dev token in production) |
 | `WHATSAPP_PHONE_NUMBER_ID` | Phone Number ID from Meta Developer Portal → WhatsApp → API Setup |
 | `WHATSAPP_API_VERSION` | Meta Graph API version (default: `v21.0`) |
+| `VITE_WHATSAPP_REPORT_NUMBER` | Frontend build-time E.164 WhatsApp Business phone number (e.g. `91XXXXXXXXXX`) used to render the scannable QR code and direct mobile chat link on the student dashboard. Leave blank if unconfigured; never embed a Meta sandbox test number in production. |
+| `VITE_WHATSAPP_DEFAULT_MESSAGE` | Optional frontend prefilled message template (default: `Block 1 Floor 1 - No water`) |
 
-### Meta Developer Portal Configuration
+### Meta Developer Portal & Production Readiness
 
-1. Expose your HTTPS backend URL (or same-origin Nginx URL) so Meta can reach `/api/webhooks/whatsapp`.
+1. Expose your public **HTTPS** backend URL (or same-origin Nginx URL with TLS) so Meta can reach `https://<your-domain>/api/webhooks/whatsapp`. Plain HTTP and `localhost` are rejected by Meta.
 2. In **Meta Developer Portal → App → WhatsApp → Configuration**:
    - **Callback URL:** `https://<your-domain>/api/webhooks/whatsapp`
    - **Verify Token:** exact value of `WHATSAPP_VERIFY_TOKEN`
    - Click **Verify and Save** (triggers `GET /api/webhooks/whatsapp`).
 3. Subscribe to the **`messages`** webhook field.
+4. For production rollout, attach a verified campus WhatsApp Business phone number (do **not** present Meta's sandbox test number to students), generate a permanent System User access token, and set `VITE_WHATSAPP_REPORT_NUMBER` before building/deploying the frontend.
 
 ---
 

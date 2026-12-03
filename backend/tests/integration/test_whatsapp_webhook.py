@@ -16,9 +16,14 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.main import app
+from app.models.campus_location import CampusLocation
 from app.models.report import IssueReport, ReportSource
 from app.models.water_point import WaterPoint
-from app.services.whatsapp_service import MetaWhatsAppClient, get_whatsapp_client
+from app.services.whatsapp_service import (
+    MetaWhatsAppClient,
+    get_whatsapp_client,
+    parse_whatsapp_report_text,
+)
 
 TEST_VERIFY_TOKEN = "test-whatsapp-verify-token"
 TEST_APP_SECRET = "test-meta-app-secret-for-hmac-256"
@@ -398,3 +403,111 @@ def test_meta_whatsapp_client_outbound_request_mocked(caplog):
     combined_logs = "\n".join(record.getMessage() for record in caplog.records)
     assert TEST_STUDENT_WA_ID not in combined_logs
     assert "Report #42" not in combined_logs
+
+
+def test_whatsapp_block_floor_natural_messages_and_directory_visibility(
+    client: TestClient,
+    db: Session,
+    staff_auth: dict,
+    whatsapp_enabled: FakeWhatsAppClient,
+):
+    """
+    End-to-end acceptance test for:
+    - Student sends 'Block 1 Floor 1 - No water'
+    - Does not falsely collide with sibling 'Block 1 Floor 2'
+    - Creates exactly one report with source='whatsapp' and external_message_id
+    - Appears on public student directory (water-points + reports) and staff dashboard
+    - Supports ordinal/code/em-dash variants ('BLK-1 1st Floor — Low pressure')
+    """
+    block1 = CampusLocation(name="Block 1", location_type="block", is_active=True)
+    db.add(block1)
+    db.flush()
+    floor1 = CampusLocation(
+        name="Floor 1",
+        location_type="floor",
+        parent_id=block1.id,
+        is_active=True,
+    )
+    floor2 = CampusLocation(
+        name="Floor 2",
+        location_type="floor",
+        parent_id=block1.id,
+        is_active=True,
+    )
+    db.add_all([floor1, floor2])
+    db.flush()
+
+    wp_f1 = WaterPoint(
+        name="Block 1 Floor 1 Water Cooler",
+        location="Near Staircase",
+        building="Block 1",
+        campus_location_id=floor1.id,
+        is_active=True,
+    )
+    wp_f2 = WaterPoint(
+        name="Block 1 Floor 2 Water Cooler",
+        location="Near Staircase",
+        building="Block 1",
+        campus_location_id=floor2.id,
+        is_active=True,
+    )
+    db.add_all([wp_f1, wp_f2])
+    db.commit()
+    db.refresh(wp_f1)
+    db.refresh(wp_f2)
+
+    # 1. Exact acceptance message: "Block 1 Floor 1 - No water"
+    payload_f1 = _build_text_webhook_payload("wamid.block1.f1", "Block 1 Floor 1 - No water")
+    raw_f1 = json.dumps(payload_f1).encode("utf-8")
+    res_f1 = client.post(
+        "/api/webhooks/whatsapp",
+        content=raw_f1,
+        headers={
+            "Content-Type": "application/json",
+            "X-Hub-Signature-256": _sign_payload(raw_f1),
+        },
+    )
+    assert res_f1.status_code == 200
+    assert res_f1.json()["created"] == 1
+
+    # Visible on public student directory water points with reported_unavailable status
+    public_wps = client.get("/api/water-points").json()
+    wp_map = {wp["id"]: wp for wp in public_wps}
+    assert wp_map[wp_f1.id]["current_status"] == "reported_unavailable"
+    assert wp_map[wp_f2.id]["current_status"] == "no_recent_report"
+
+    # Visible on public reports feed with timestamp and source='whatsapp'
+    public_reports = client.get("/api/reports").json()
+    f1_reports = [r for r in public_reports if r["water_point_id"] == wp_f1.id]
+    assert len(f1_reports) == 1
+    assert f1_reports[0]["description"] == "No water"
+    assert f1_reports[0]["source"] == "whatsapp"
+    assert f1_reports[0]["reported_at"] is not None
+
+    # Visible on staff dashboard queue
+    staff_reports = client.get("/api/staff/reports", headers=staff_auth["headers"]).json()
+    staff_f1 = [r for r in staff_reports if r["water_point_id"] == wp_f1.id]
+    assert len(staff_f1) == 1
+    assert staff_f1[0]["source"] == "whatsapp"
+
+    # 2. Natural variant with BLK code, ordinal floor, and em-dash
+    assert parse_whatsapp_report_text("BLK-1 2nd Floor — Low pressure") == (
+        "BLK-1 2nd Floor",
+        "Low pressure",
+    )
+    payload_f2 = _build_text_webhook_payload(
+        "wamid.block1.f2",
+        "BLK-1 2nd Floor — Low pressure",
+    )
+    raw_f2 = json.dumps(payload_f2).encode("utf-8")
+    res_f2 = client.post(
+        "/api/webhooks/whatsapp",
+        content=raw_f2,
+        headers={
+            "Content-Type": "application/json",
+            "X-Hub-Signature-256": _sign_payload(raw_f2),
+        },
+    )
+    assert res_f2.status_code == 200
+    assert res_f2.json()["created"] == 1
+    assert db.query(IssueReport).filter(IssueReport.water_point_id == wp_f2.id).count() == 1

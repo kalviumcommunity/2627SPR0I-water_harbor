@@ -7,6 +7,7 @@ import HeroBanner from '../components/dashboard/HeroBanner';
 import BlockSection from '../components/dashboard/BlockSection';
 import ReportIssueCard from '../components/dashboard/ReportIssueCard';
 import HydrationReminderCard from '../components/dashboard/HydrationReminderCard';
+import WhatsAppReportCard from '../components/dashboard/WhatsAppReportCard';
 import { summarizeBlocks } from '../lib/blockSummary';
 import { STAFF_REFRESH_INTERVAL_MS, startDashboardPolling } from '../lib/reliability';
 import {
@@ -160,43 +161,6 @@ export function DirectoryPage() {
   };
 
   return (
-    <div className="space-y-8 sm:space-y-10 pb-16">
-      {/* ── 1. Hero Section ─────────────────────────────────────────────── */}
-      <section className="relative wh-hero-gradient text-white pt-14 pb-16 px-4 sm:px-6 lg:px-8 border-b border-[#0B1736]">
-        <div className="max-w-4xl mx-auto text-center space-y-4">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-white/10 border border-white/15 rounded-full text-xs font-medium text-[#D6A63C]">
-            <Droplets className="w-3.5 h-3.5" />
-            <span>Campus Water Point Management</span>
-          </div>
-
-          <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold font-heading text-white tracking-tight leading-tight">
-            Thirsty? Check before you trek.
-          </h1>
-
-          <p className="text-sm sm:text-base text-[#CBD5E1] max-w-xl mx-auto font-normal leading-relaxed">
-            Human-reported status updates from students and campus facilities. Check recent issue notices before heading to a station.
-          </p>
-
-          <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={scrollToDiscovery}
-              className="wh-btn-primary px-4 py-2 text-xs sm:text-sm inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
-            >
-              <span>Find a Water Point</span>
-              <ArrowDown className="w-3.5 h-3.5" />
-            </button>
-
-            <Link
-              to="/report"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-medium text-white/90 hover:text-white bg-white/5 hover:bg-white/10 border border-white/15 rounded-lg transition-colors"
-            >
-              <Wrench className="w-3.5 h-3.5 text-[#D6A63C]" />
-              <span>Report an Issue</span>
-            </Link>
-          </div>
-        </div>
-      </section>
     <div className="pb-14 pt-3 sm:pt-4">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-3.5 sm:space-y-4">
         {/* ── 1. Hero Banner ─────────────────────────────────────────────── */}
@@ -274,6 +238,9 @@ export function DirectoryPage() {
           <ReportIssueCard />
           <HydrationReminderCard />
         </section>
+
+        {/* ── 2d. WhatsApp Quick Report with QR Code ────────────────────── */}
+        <WhatsAppReportCard />
 
         {/* ── 3. Water Points Directory ──────────────────────────────────── */}
         <section
@@ -442,7 +409,7 @@ export function DirectoryPage() {
                   value={effectiveFloorId}
                   onChange={(e) => setSelectedFloorId(e.target.value)}
                   disabled={floorOptions.length === 0}
-                  className="py-1.5 px-2.5 bg-[#F8FAFC] text-[#102454] border border-[#DFE6F0] rounded-lg text-xs font-medium focus:bg-white focus:border-[#102454] cursor-pointer disabled:opacity-50"
+                  className="min-h-[40px] md:min-h-[36px] py-1.5 px-2.5 bg-[#F8F9FC] text-[#142D55] border border-[rgba(190,175,135,0.32)] rounded-[7px] text-xs font-medium focus:bg-white focus:border-[#193C70] cursor-pointer disabled:opacity-50"
                 >
                   <option value="ALL">All Floors</option>
                   {floorOptions.map((f) => (

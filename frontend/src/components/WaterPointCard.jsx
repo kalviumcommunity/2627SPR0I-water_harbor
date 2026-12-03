@@ -205,8 +205,8 @@ export function WaterPointCard({
         )}
 
         {(computedStatus === 'no_recent_report' || computedStatus === 'operational') && (
-          <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg p-2.5 mb-3.5 text-[11px] text-[#5A6B87] flex items-center gap-1.5">
-            <Clock className="w-3 h-3 text-[#8C9CB3] shrink-0" />
+          <div className="bg-[#F8F9FC] border border-[#EDF1F7] rounded-[8px] p-2.5 mb-3.5 text-[11px] text-[#526075] flex items-center gap-1.5">
+            <Clock className="w-3 h-3 text-[#68758A] shrink-0" aria-hidden="true" />
             <span>No recent report submitted. Status is not sensor-verified.</span>
           </div>
         )}

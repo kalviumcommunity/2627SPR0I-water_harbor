@@ -16,6 +16,7 @@ import logging
 import re
 import urllib.error
 import urllib.request
+from collections import Counter
 from typing import Any, Dict, List, Optional, Protocol, Tuple
 
 from fastapi import HTTPException
@@ -32,7 +33,19 @@ from app.services.water_point_service import water_point_service
 logger = logging.getLogger(__name__)
 
 _NON_ALNUM_RE = re.compile(r"[^a-z0-9]+")
-_DELIMITER_RE = re.compile(r"\s*(?:\r?\n|\s+-\s+|\s*\|\s*|:\s*)\s*")
+# Split on newline, pipe, colon, or dash (hyphen/en-dash/em-dash) with whitespace
+# on at least one side so hyphenated codes like "BLK-1" stay intact.
+_DELIMITER_RE = re.compile(r"\s*(?:\r?\n|\s+[-–—]\s*|\s*[-–—]\s+|\s*\|\s*|:\s*)\s*")
+
+_ORDINAL_FLOOR_PATTERNS = (
+    (re.compile(r"\b(?:1st|first)\s+floor\b"), "floor 1"),
+    (re.compile(r"\b(?:2nd|second)\s+floor\b"), "floor 2"),
+    (re.compile(r"\b(?:3rd|third)\s+floor\b"), "floor 3"),
+    (re.compile(r"\b(?:4th|fourth)\s+floor\b"), "floor 4"),
+    (re.compile(r"\b(?:5th|fifth)\s+floor\b"), "floor 5"),
+    (re.compile(r"\b(?:ground\s+floor|floor\s+0|gf)\b"), "ground floor"),
+    (re.compile(r"\bblk\b"), "block"),
+)
 
 
 class WhatsAppClientProtocol(Protocol):
@@ -135,38 +148,66 @@ def _normalize_text(value: str) -> str:
     return _NON_ALNUM_RE.sub(" ", (value or "").lower()).strip()
 
 
-def _tokenize(value: str) -> List[str]:
+def _canonicalize_location_text(value: str) -> str:
+    """
+    Canonicalize common campus location phrasing (e.g. '1st floor' -> 'floor 1',
+    'blk 1' -> 'block 1') for deterministic matching without mutating stored text.
+    """
     norm = _normalize_text(value)
+    for pattern, replacement in _ORDINAL_FLOOR_PATTERNS:
+        norm = pattern.sub(replacement, norm)
+    return " ".join(norm.split())
+
+
+def _tokenize(value: str) -> List[str]:
+    norm = _canonicalize_location_text(value)
     return [tok for tok in norm.split(" ") if tok]
 
 
-def _water_point_search_fields(wp: WaterPoint) -> Tuple[List[str], set]:
+def _contains_whole_phrase(haystack: str, needle: str) -> bool:
+    if not haystack or not needle:
+        return False
+    return bool(re.search(rf"(?:^|\s){re.escape(needle)}(?:$|\s)", haystack))
+
+
+def _water_point_search_fields(wp: WaterPoint) -> Tuple[List[str], Counter]:
     """
-    Build normalized candidate phrases and the combined token set for an active
+    Build canonicalized candidate phrases and the maximum token multiset for an active
     water point using its name, location, building, and hierarchical location_path.
     """
     path_items = getattr(wp, "location_path", None) or []
     path_names = [item["name"] for item in path_items if item.get("name")]
+    path_joined = " ".join(path_names) if path_names else ""
 
     phrases: List[str] = []
     for raw in [
         wp.name,
         wp.location,
-        " ".join(path_names) if path_names else "",
+        path_joined,
+        f"{path_joined} {wp.name}" if path_joined else "",
         f"{wp.building} {wp.name}" if wp.building else "",
         f"{wp.building} {wp.location}" if wp.building else "",
     ]:
-        norm = _normalize_text(raw)
-        if norm and norm not in phrases:
-            phrases.append(norm)
+        canon = _canonicalize_location_text(raw)
+        if canon and canon not in phrases:
+            phrases.append(canon)
 
-    tokens = set()
+    # Combine per-phrase token counts by taking the per-token max across phrases,
+    # preserving repeated tokens within a single phrase (e.g. "block 1 floor 1" has two "1"s)
+    # without inflating counts across duplicate phrases.
+    token_counts: Counter = Counter()
     for p in phrases:
-        tokens.update(p.split(" "))
+        phrase_counts = Counter(p.split(" "))
+        for tok, count in phrase_counts.items():
+            if count > token_counts[tok]:
+                token_counts[tok] = count
     if wp.building:
-        tokens.update(_tokenize(wp.building))
+        bldg_counts = Counter(_tokenize(wp.building))
+        for tok, count in bldg_counts.items():
+            if count > token_counts[tok]:
+                token_counts[tok] = count
 
-    return phrases, tokens
+    return phrases, token_counts
 
 
 def match_water_point(
@@ -181,8 +222,8 @@ def match_water_point(
     - Ambiguous (> 1 candidates) -> ``(None, candidates)`` (NEVER guesses)
     - No match -> ``(None, [])``
     """
-    norm_query = _normalize_text(location_query)
-    if not norm_query:
+    canon_query = _canonicalize_location_text(location_query)
+    if not canon_query:
         return None, []
 
     active_points = water_point_service.list_water_points(
@@ -194,36 +235,41 @@ def match_water_point(
     if not active_points:
         return None, []
 
-    # Tier 1: Exact normalized match on name or full location path
+    # Tier 1: Exact canonical match on name or full location path
     tier1: List[WaterPoint] = []
-    # Tier 2: Exact normalized match on any candidate phrase (e.g. location or building + name)
+    # Tier 2: Exact canonical match on any candidate phrase (e.g. location or building + name)
     tier2: List[WaterPoint] = []
-    # Tier 3: Substring / all-tokens containment match
+    # Tier 3: Whole-phrase contiguous match inside any candidate phrase
     tier3: List[WaterPoint] = []
+    # Tier 4: Multiset token containment (preserves repeated tokens like "block 1 floor 1")
+    tier4: List[WaterPoint] = []
 
-    query_tokens = set(_tokenize(location_query))
+    query_counts = Counter(_tokenize(location_query))
 
     for wp in active_points:
-        phrases, token_set = _water_point_search_fields(wp)
-        norm_name = _normalize_text(wp.name)
+        phrases, token_counts = _water_point_search_fields(wp)
+        canon_name = _canonicalize_location_text(wp.name)
         path_items = getattr(wp, "location_path", None) or []
-        norm_path = _normalize_text(" ".join(item["name"] for item in path_items if item.get("name")))
+        canon_path = _canonicalize_location_text(
+            " ".join(item["name"] for item in path_items if item.get("name"))
+        )
 
-        if norm_query == norm_name or (norm_path and norm_query == norm_path):
+        if canon_query == canon_name or (canon_path and canon_query == canon_path):
             tier1.append(wp)
             continue
 
-        if norm_query in phrases:
+        if canon_query in phrases:
             tier2.append(wp)
             continue
 
-        if query_tokens and (
-            query_tokens.issubset(token_set)
-            or any(norm_query in p for p in phrases)
-        ):
+        if any(_contains_whole_phrase(p, canon_query) for p in phrases):
             tier3.append(wp)
+            continue
 
-    for bucket in (tier1, tier2, tier3):
+        if query_counts and not (query_counts - token_counts):
+            tier4.append(wp)
+
+    for bucket in (tier1, tier2, tier3, tier4):
         if len(bucket) == 1:
             return bucket[0], bucket
         if len(bucket) > 1:
@@ -259,7 +305,7 @@ def _build_format_help_message() -> str:
     return (
         "Please include both the campus location and a brief issue description.\n"
         "Format: <Campus Location> - <Issue description>\n"
-        "Example: Block A 1st Floor - No water dispensing"
+        "Example: Block 1 Floor 1 - No water"
     )
 
 

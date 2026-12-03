@@ -77,6 +77,8 @@ services:
       dockerfile: Dockerfile
       args:
         VITE_API_URL: ${VITE_API_URL:-}
+        VITE_WHATSAPP_REPORT_NUMBER: ${VITE_WHATSAPP_REPORT_NUMBER:-}
+        VITE_WHATSAPP_DEFAULT_MESSAGE: ${VITE_WHATSAPP_DEFAULT_MESSAGE:-}
     container_name: water_harbor_frontend
     restart: unless-stopped
     ports:
