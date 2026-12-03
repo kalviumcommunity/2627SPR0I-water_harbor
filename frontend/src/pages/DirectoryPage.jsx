@@ -1,11 +1,12 @@
 import { useState, useMemo, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { Search, Filter, RotateCcw, X, Wrench, Droplets, AlertCircle } from 'lucide-react';
+import { Search, Filter, RotateCcw, X, Droplets, AlertCircle } from 'lucide-react';
 import { useApp } from '../context/useApp';
 import WaterPointCard from '../components/WaterPointCard';
 import StatusTile from '../components/StatusTile';
 import HeroBanner from '../components/dashboard/HeroBanner';
 import BlockSection from '../components/dashboard/BlockSection';
+import ReportIssueCard from '../components/dashboard/ReportIssueCard';
+import HydrationReminderCard from '../components/dashboard/HydrationReminderCard';
 import { summarizeBlocks } from '../lib/blockSummary';
 import { STAFF_REFRESH_INTERVAL_MS, startDashboardPolling } from '../lib/reliability';
 import {
@@ -207,6 +208,15 @@ export function DirectoryPage() {
           selectedBlockId={selectedBlockId}
           onSelectBlock={handleSelectBlock}
         />
+
+        {/* ── 2c. Action & Reminder Cards ────────────────────────────────── */}
+        <section
+          aria-label="Campus Hydration Actions"
+          className="grid grid-cols-1 md:grid-cols-2 gap-3"
+        >
+          <ReportIssueCard />
+          <HydrationReminderCard />
+        </section>
 
         {/* ── 3. Water Points Directory ──────────────────────────────────── */}
         <section id="discovery-section" aria-label="Water Points Directory" className="space-y-4">
@@ -502,28 +512,6 @@ export function DirectoryPage() {
               })}
             </div>
           )}
-        </section>
-
-        {/* ── 4. Supporting Information / Report Issue Callout ───────────── */}
-        <section aria-label="Issue Reporting Callout">
-          <div className="bg-white rounded-xl border border-[#DFE6F0] p-5 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
-            <div className="space-y-1">
-              <h3 className="text-sm font-bold font-heading text-[#102454]">
-                Notice an issue with a campus water dispenser?
-              </h3>
-              <p className="text-xs text-[#5A6B87] max-w-xl leading-relaxed">
-                Submit an anonymous report when a station is warm, leaking, or empty. Facilities operations prioritize maintenance based on verified notices.
-              </p>
-            </div>
-
-            <Link
-              to="/report"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#102454] hover:bg-[#162F6B] text-white font-medium text-xs shadow-xs transition-colors shrink-0"
-            >
-              <Wrench className="w-3.5 h-3.5 text-[#D6A63C]" />
-              <span>Submit Issue Report</span>
-            </Link>
-          </div>
         </section>
       </div>
     </div>
