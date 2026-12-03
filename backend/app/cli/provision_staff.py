@@ -3,6 +3,7 @@ Local-only CLI for provisioning and managing Water Harbor staff accounts.
 
 Usage (from ``backend/``):
     python -m app.cli.provision_staff create --identifier <id> --display-name "<name>"
+    python -m app.cli.provision_staff provision-team [--role priya=admin --role raushan=technician --role ashwin=technician]
     python -m app.cli.provision_staff list
     python -m app.cli.provision_staff activate --identifier <id>
     python -m app.cli.provision_staff deactivate --identifier <id>
@@ -24,20 +25,26 @@ from typing import Optional
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
-from app.core.security import hash_access_key, verify_access_key
+from app.core.security import hash_access_key, is_access_key_in_use
 from app.db.session import SessionLocal
 from app.models.report import IssueReport, ReportStatus
 from app.models.staff_account import StaffAccount
 
 MIN_KEY_LENGTH = 12
+DEFAULT_TEAM_MEMBERS = (
+    ("priya", "Priya"),
+    ("raushan", "Raushan"),
+    ("ashwin", "Ashwin"),
+)
 
 
-def _read_access_key(from_stdin: bool = False) -> str:
+def _read_access_key(from_stdin: bool = False, prompt_label: Optional[str] = None) -> str:
+    prefix = f"[{prompt_label}] " if prompt_label else ""
     if from_stdin:
         key = sys.stdin.readline().rstrip("\r\n")
     else:
-        key = getpass.getpass("Enter staff access key (min 12 chars): ")
-        confirm = getpass.getpass("Confirm staff access key: ")
+        key = getpass.getpass(f"{prefix}Enter staff access key (min {MIN_KEY_LENGTH} chars): ")
+        confirm = getpass.getpass(f"{prefix}Confirm staff access key: ")
         if key != confirm:
             raise ValueError("Access keys do not match.")
 
@@ -49,12 +56,106 @@ def _read_access_key(from_stdin: bool = False) -> str:
 
 
 def _ensure_unique_key(db: Session, plain_key: str, exclude_id: Optional[int] = None) -> None:
-    query = db.query(StaffAccount)
-    if exclude_id is not None:
-        query = query.filter(StaffAccount.id != exclude_id)
-    for existing in query.all():
-        if verify_access_key(plain_key, existing.access_key_hash):
-            raise ValueError("Access key is already in use by another staff account.")
+    if is_access_key_in_use(db, plain_key, exclude_id=exclude_id):
+        raise ValueError("Access key is already in use by another staff account.")
+
+
+def _parse_role_overrides(role_args: Optional[list]) -> dict:
+    overrides = {}
+    for entry in role_args or []:
+        if "=" not in entry:
+            raise ValueError(
+                f"Invalid --role format '{entry}'. Expected '<identifier>=<admin|technician>'."
+            )
+        ident, role_val = entry.split("=", 1)
+        ident = ident.strip().lower()
+        role_val = role_val.strip().lower()
+        if not ident:
+            raise ValueError(f"Invalid --role entry '{entry}': identifier is empty.")
+        if role_val not in ("admin", "technician"):
+            raise ValueError(
+                f"Invalid role '{role_val}' for '{ident}'. Must be 'admin' or 'technician'."
+            )
+        overrides[ident] = role_val
+    return overrides
+
+
+def provision_team_accounts(
+    db: Session,
+    members: tuple = DEFAULT_TEAM_MEMBERS,
+    role_overrides: Optional[dict] = None,
+    default_role: Optional[str] = None,
+    key_reader=None,
+    role_reader=None,
+) -> dict:
+    """
+    Interactively and idempotently provision a configured team of staff accounts
+    (default: Priya, Raushan, Ashwin).
+
+    - Existing accounts (matched by identifier) are skipped and never overwritten.
+    - Access keys are never hardcoded; each missing account prompts securely via
+      ``key_reader`` (defaults to hidden TTY ``getpass`` prompt).
+    - Roles are configurable via ``role_overrides`` (identifier -> role),
+      ``default_role``, or interactive ``role_reader``.
+    """
+    overrides = role_overrides or {}
+    created = []
+    skipped = []
+
+    for raw_ident, display_name in members:
+        ident = raw_ident.strip().lower()
+        existing = db.query(StaffAccount).filter(StaffAccount.identifier == ident).first()
+        if existing:
+            skipped.append(ident)
+            continue
+
+        role = overrides.get(ident)
+        if not role:
+            if default_role:
+                role = default_role.strip().lower()
+            elif role_reader is not None:
+                role = role_reader(ident, display_name).strip().lower()
+            else:
+                entered = input(
+                    f"Select role for {display_name} ({ident}) [admin/technician, default: technician]: "
+                ).strip().lower()
+                role = entered or "technician"
+
+        if role not in ("admin", "technician"):
+            raise ValueError(
+                f"Invalid role '{role}' for '{ident}'. Must be 'admin' or 'technician'."
+            )
+
+        if key_reader is not None:
+            plain_key = key_reader(ident, display_name)
+            acc = provision_staff_account(
+                db,
+                identifier=ident,
+                display_name=display_name,
+                plain_key=plain_key,
+                role=role,
+                is_active=True,
+            )
+        else:
+            while True:
+                try:
+                    plain_key = _read_access_key(
+                        from_stdin=False, prompt_label=f"{display_name} ({ident})"
+                    )
+                    acc = provision_staff_account(
+                        db,
+                        identifier=ident,
+                        display_name=display_name,
+                        plain_key=plain_key,
+                        role=role,
+                        is_active=True,
+                    )
+                    break
+                except ValueError as exc:
+                    print(f"  Error: {exc} Please try again.", file=sys.stderr)
+        created.append(acc)
+
+    return {"created": created, "skipped": skipped}
 
 
 def provision_staff_account(
@@ -180,11 +281,29 @@ def main(argv: Optional[list] = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_create = sub.add_parser("create", help="Provision a new staff account")
-    p_create.add_argument("--identifier", required=True, help="Unique staff identifier (e.g. staff-1)")
+    p_create.add_argument("--identifier", required=True, help="Unique staff identifier (e.g. priya)")
     p_create.add_argument("--display-name", required=True, help="Display name shown to staff")
     p_create.add_argument("--role", choices=["admin", "technician"], default="admin", help="Staff role (admin | technician, default: admin)")
     p_create.add_argument("--inactive", action="store_true", help="Create account in inactive state")
     p_create.add_argument("--access-key-stdin", action="store_true", help="Read access key from stdin")
+
+    p_team = sub.add_parser(
+        "provision-team",
+        help="Interactively provision Priya, Raushan, and Ashwin with secure hidden key prompts",
+    )
+    p_team.add_argument(
+        "--role",
+        action="append",
+        default=[],
+        metavar="IDENTIFIER=ROLE",
+        help="Configure role per staff member (e.g. --role priya=admin --role raushan=technician)",
+    )
+    p_team.add_argument(
+        "--default-role",
+        choices=["admin", "technician"],
+        default=None,
+        help="Optional default role for members without an explicit --role override (otherwise prompted)",
+    )
 
     sub.add_parser("list", help="List provisioned staff accounts (never displays keys or hashes)")
 
@@ -216,6 +335,24 @@ def main(argv: Optional[list] = None) -> int:
                 is_active=not args.inactive,
             )
             print(f"Provisioned staff account #{acc.id} ({acc.identifier}, role={acc.role}, active={acc.is_active}).")
+        elif args.command == "provision-team":
+            overrides = _parse_role_overrides(args.role)
+            summary = provision_team_accounts(
+                db,
+                members=DEFAULT_TEAM_MEMBERS,
+                role_overrides=overrides,
+                default_role=args.default_role,
+            )
+            for acc in summary["created"]:
+                print(
+                    f"Provisioned staff account #{acc.id} ({acc.identifier}, "
+                    f"display_name='{acc.display_name}', role={acc.role}, active={acc.is_active})."
+                )
+            for ident in summary["skipped"]:
+                print(f"Skipped existing staff account '{ident}' (preserved without changes).")
+            print(
+                f"Done: {len(summary['created'])} created, {len(summary['skipped'])} skipped."
+            )
         elif args.command == "list":
             accounts = db.query(StaffAccount).order_by(StaffAccount.id.asc()).all()
             if not accounts:

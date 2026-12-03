@@ -95,6 +95,84 @@ export function getDescendantLocationIds(campusLocations, rootLocationId) {
 }
 
 /**
+ * Build deduplicated floor filter options from the campus location hierarchy.
+ *
+ * - When ``selectedBlockId`` is `'ALL'`, groups floor nodes across all blocks by
+ *   normalized floor name so e.g. "Floor 1" and "Floor 2" appear once each.
+ * - When a specific block is selected, includes only floor nodes belonging to
+ *   that block's subtree.
+ */
+export function getFloorFilterOptions(campusLocations = [], selectedBlockId = 'ALL') {
+  const blockDescendantIds =
+    selectedBlockId && selectedBlockId !== 'ALL'
+      ? getDescendantLocationIds(campusLocations, selectedBlockId)
+      : null;
+
+  const grouped = new Map();
+  for (const loc of campusLocations) {
+    if (loc.location_type !== 'floor') continue;
+    if (blockDescendantIds && !blockDescendantIds.has(loc.id)) continue;
+
+    const label = (loc.name || '').trim();
+    if (!label) continue;
+    const key = label.toLowerCase();
+
+    if (!grouped.has(key)) {
+      grouped.set(key, { value: key, label, locationIds: [loc.id] });
+    } else {
+      grouped.get(key).locationIds.push(loc.id);
+    }
+  }
+
+  return Array.from(grouped.values()).sort((a, b) =>
+    a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: 'base' })
+  );
+}
+
+/**
+ * Resolve all location IDs (matching floor nodes and their descendants) for a
+ * floor filter value. Supports both normalized floor names (e.g. `'floor 1'`)
+ * and direct numeric floor location IDs.
+ */
+export function getMatchingFloorLocationIds(
+  campusLocations = [],
+  selectedFloor = 'ALL',
+  selectedBlockId = 'ALL'
+) {
+  if (!selectedFloor || selectedFloor === 'ALL') return null;
+
+  const raw = String(selectedFloor).trim();
+  if (!raw) return null;
+
+  // Backward-compatible direct numeric location ID lookup
+  if (/^\d+$/.test(raw)) {
+    return getDescendantLocationIds(campusLocations, Number(raw));
+  }
+
+  const normalizedName = raw.toLowerCase();
+  const blockDescendantIds =
+    selectedBlockId && selectedBlockId !== 'ALL'
+      ? getDescendantLocationIds(campusLocations, selectedBlockId)
+      : null;
+
+  const matchedIds = new Set();
+  for (const loc of campusLocations) {
+    if (loc.location_type !== 'floor') continue;
+    if (blockDescendantIds && !blockDescendantIds.has(loc.id)) continue;
+    if ((loc.name || '').trim().toLowerCase() !== normalizedName) continue;
+
+    const descendants = getDescendantLocationIds(campusLocations, loc.id);
+    if (descendants) {
+      for (const id of descendants) {
+        matchedIds.add(id);
+      }
+    }
+  }
+
+  return matchedIds;
+}
+
+/**
  * Structured multi-axis filter for water points across directory and staff views.
  */
 export function filterWaterPointsStructured({
@@ -117,7 +195,7 @@ export function filterWaterPointsStructured({
       : null;
   const floorIds =
     selectedFloorId !== 'ALL'
-      ? getDescendantLocationIds(campusLocations, selectedFloorId)
+      ? getMatchingFloorLocationIds(campusLocations, selectedFloorId, selectedBlockId)
       : null;
   const buildingIds =
     selectedBuildingId !== 'ALL'

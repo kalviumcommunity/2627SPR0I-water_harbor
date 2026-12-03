@@ -16,9 +16,13 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
-# Build-time API URL injected by docker-compose
+# Build-time configuration injected by docker-compose / CI
 ARG VITE_API_URL=http://localhost:8000
+ARG VITE_WHATSAPP_REPORT_NUMBER=
+ARG VITE_WHATSAPP_DEFAULT_MESSAGE=
 ENV VITE_API_URL=${VITE_API_URL}
+ENV VITE_WHATSAPP_REPORT_NUMBER=${VITE_WHATSAPP_REPORT_NUMBER}
+ENV VITE_WHATSAPP_DEFAULT_MESSAGE=${VITE_WHATSAPP_DEFAULT_MESSAGE}
 
 # Copy source and build
 COPY . .

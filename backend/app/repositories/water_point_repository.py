@@ -94,10 +94,10 @@ class WaterPointRepository:
                     wp.current_status = "staff_confirmed_resolved"
                     wp.active_report_id = None
                 else:
-                    wp.current_status = "operational"
+                    wp.current_status = "no_recent_report"
                     wp.active_report_id = None
             else:
-                wp.current_status = "operational"
+                wp.current_status = "no_recent_report"
                 wp.active_report_id = None
 
     def create(

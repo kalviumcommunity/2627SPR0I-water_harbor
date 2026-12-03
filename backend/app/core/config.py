@@ -107,6 +107,15 @@ class Settings(BaseSettings):
     # Prometheus Observability Metrics (BL-4.6b)
     ENABLE_METRICS: bool = True
 
+    # Meta WhatsApp Cloud API Integration (optional; disabled until credentials are configured)
+    WHATSAPP_ENABLED: bool = False
+    WHATSAPP_VERIFY_TOKEN: Optional[str] = None
+    WHATSAPP_APP_SECRET: Optional[str] = None
+    WHATSAPP_ACCESS_TOKEN: Optional[str] = None
+    WHATSAPP_PHONE_NUMBER_ID: Optional[str] = None
+    WHATSAPP_API_VERSION: str = "v27.0"
+    WHATSAPP_GRAPH_API_BASE_URL: str = "https://graph.facebook.com"
+
     model_config = SettingsConfigDict(
         env_file=(".env", str(BASE_DIR / ".env")),
         extra="ignore",
@@ -121,7 +130,16 @@ class Settings(BaseSettings):
             return v.strip().lower()
         return v
 
-    @field_validator("SESSION_SECRET_KEY", "JWT_SECRET_KEY", "PARTICIPANT_HASH_SECRET", mode="before")
+    @field_validator(
+        "SESSION_SECRET_KEY",
+        "JWT_SECRET_KEY",
+        "PARTICIPANT_HASH_SECRET",
+        "WHATSAPP_VERIFY_TOKEN",
+        "WHATSAPP_APP_SECRET",
+        "WHATSAPP_ACCESS_TOKEN",
+        "WHATSAPP_PHONE_NUMBER_ID",
+        mode="before",
+    )
     @classmethod
     def strip_optional_secret(cls, v: Optional[str]) -> Optional[str]:
         if v is None:
@@ -183,6 +201,20 @@ class Settings(BaseSettings):
                 "STORAGE_BACKEND=s3 requires S3_BUCKET, S3_ACCESS_KEY_ID and "
                 "S3_SECRET_ACCESS_KEY to be configured."
             )
+
+    @property
+    def whatsapp_is_configured(self) -> bool:
+        """
+        Return True only when WhatsApp integration is explicitly enabled AND
+        all required Meta Cloud API credentials are present.
+        """
+        return bool(
+            self.WHATSAPP_ENABLED
+            and self.WHATSAPP_VERIFY_TOKEN
+            and self.WHATSAPP_APP_SECRET
+            and self.WHATSAPP_ACCESS_TOKEN
+            and self.WHATSAPP_PHONE_NUMBER_ID
+        )
 
     @property
     def session_secret(self) -> str:

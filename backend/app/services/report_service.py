@@ -3,7 +3,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 from app.models.issue_event import IssueEvent
-from app.models.report import IssueReport, ReportStatus
+from app.models.report import IssueReport, ReportSource, ReportStatus
 from app.models.staff_account import StaffAccount
 from app.schemas.report import IssueReportCreate, ReportModerationUpdate
 from app.repositories.report_repository import report_repo
@@ -68,12 +68,15 @@ class ReportService:
         report_in: IssueReportCreate,
         photo_key: Optional[str] = None,
         photo_content_type: Optional[str] = None,
+        source: str = ReportSource.WEB.value,
+        external_message_id: Optional[str] = None,
     ) -> IssueReport:
         """
         Create a student issue report for an unavailable water point.
         Enforces business rules:
         - Water point must exist and be active.
         - Only one unresolved active report is allowed per water point.
+        - Duplicate external_message_id (e.g. retried webhook) is rejected via unique constraint.
         - If active report exists, return 409 Conflict.
         - Catches DB-level partial unique index constraint violations.
         """
@@ -105,13 +108,15 @@ class ReportService:
                 description=report_in.description,
                 photo_key=photo_key,
                 photo_content_type=photo_content_type,
+                source=source,
+                external_message_id=external_message_id,
             )
             self.record_event(
                 db,
                 report_id=created_rep.id,
                 staff_id=None,
                 event_type="created",
-                details="Report filed",
+                details=f"Report filed via {source}",
             )
             return created_rep
         except IntegrityError:

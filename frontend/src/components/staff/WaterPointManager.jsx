@@ -6,6 +6,7 @@ import {
   formatLocationPath,
   buildLocationDisplayLabel,
   filterWaterPointsStructured,
+  getFloorFilterOptions,
 } from '../../lib/locationFilters';
 import { formatBackendError } from '../../lib/reliability';
 import { generateQrSvgUri } from '../../utils/qrCode';
@@ -55,10 +56,14 @@ export function WaterPointManager({
     () => campusLocations.filter((l) => l.location_type === 'block'),
     [campusLocations]
   );
-  const floors = useMemo(
-    () => campusLocations.filter((l) => l.location_type === 'floor'),
-    [campusLocations]
+  const floorOptions = useMemo(
+    () => getFloorFilterOptions(campusLocations, selectedBlockId),
+    [campusLocations, selectedBlockId]
   );
+  const effectiveFloorId =
+    selectedFloorId !== 'ALL' && !floorOptions.some((f) => f.value === selectedFloorId)
+      ? 'ALL'
+      : selectedFloorId;
   const buildings = useMemo(
     () =>
       campusLocations.filter(
@@ -79,7 +84,7 @@ export function WaterPointManager({
       waterPoints,
       campusLocations,
       selectedBlockId,
-      selectedFloorId,
+      selectedFloorId: effectiveFloorId,
       selectedBuildingId,
       selectedAreaId,
       selectedType,
@@ -89,7 +94,7 @@ export function WaterPointManager({
     waterPoints,
     campusLocations,
     selectedBlockId,
-    selectedFloorId,
+    effectiveFloorId,
     selectedBuildingId,
     selectedAreaId,
     selectedType,
@@ -351,13 +356,13 @@ export function WaterPointManager({
 
         <select
           aria-label="Filter inventory by floor"
-          value={selectedFloorId}
+          value={effectiveFloorId}
           onChange={(e) => setSelectedFloorId(e.target.value)}
           className="py-1.5 px-2.5 bg-[#F8FAFC] text-[#102454] border border-[#DFE6F0] rounded-lg text-xs"
         >
           <option value="ALL">All Floors</option>
-          {floors.map((f) => (
-            <option key={f.id} value={f.id}>{f.name}</option>
+          {floorOptions.map((f) => (
+            <option key={f.value} value={f.value}>{f.label}</option>
           ))}
         </select>
 

@@ -88,7 +88,9 @@ def test_database_failure_during_report_creation_compensates_photo(client: TestC
             "description": "Fountain spraying water onto electrical outlet",
         }
 
-        with patch("app.services.report_service.report_service.create_issue_report") as mock_create:
+        from app.services.report_service import report_service as report_service_instance
+
+        with patch.object(report_service_instance, "create_issue_report") as mock_create:
             mock_create.side_effect = OperationalError("connection dropped by server", {}, None)
 
             with TestClient(app, raise_server_exceptions=False) as safe_client:

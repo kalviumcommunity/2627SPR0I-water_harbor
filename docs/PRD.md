@@ -62,6 +62,7 @@ The project aims to provide a centralized water-point issue board where students
 
 - Search and filter water points by building or floor.
 - Campus map or floor-plan view, if reliable location information and time are available.
+- **WhatsApp Reporting Channel (Meta WhatsApp Cloud API):** Students can optionally submit unavailable water-point reports by texting a campus location and issue description (`<Location> - <Issue description>`). Reports are matched unambiguously to existing active water points, stored in the same PostgreSQL `issue_reports` table with `source="whatsapp"` (distinguished from `source="web"`), deduplicated on Meta message ID (`external_message_id`), and confirmed via WhatsApp reply with the report reference. Raw phone numbers are never stored and private message contents are never logged. Integration remains disabled unless Meta credentials are explicitly configured.
 
 ### Status Rules
 
@@ -139,6 +140,7 @@ The application uses human-submitted reports and staff updates. It does not use 
 - **ORM:** SQLAlchemy
 - **Database:** PostgreSQL
 - **Authentication:** JWT and password hashing
+- **Messaging Integration (Optional):** Official Meta WhatsApp Cloud API (verified webhook + HMAC-SHA256 signature verification)
 - **Containerization:** Docker and Docker Compose
 - **CI:** GitHub Actions
 

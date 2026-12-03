@@ -7,11 +7,13 @@ import HeroBanner from '../components/dashboard/HeroBanner';
 import BlockSection from '../components/dashboard/BlockSection';
 import ReportIssueCard from '../components/dashboard/ReportIssueCard';
 import HydrationReminderCard from '../components/dashboard/HydrationReminderCard';
+import WhatsAppReportCard from '../components/dashboard/WhatsAppReportCard';
 import { summarizeBlocks } from '../lib/blockSummary';
 import { STAFF_REFRESH_INTERVAL_MS, startDashboardPolling } from '../lib/reliability';
 import {
   WATER_POINT_TYPE_OPTIONS,
   filterWaterPointsStructured,
+  getFloorFilterOptions,
 } from '../lib/locationFilters';
 
 /**
@@ -54,10 +56,14 @@ export function DirectoryPage() {
     () => campusLocations.filter((l) => l.location_type === 'block'),
     [campusLocations]
   );
-  const floors = useMemo(
-    () => campusLocations.filter((l) => l.location_type === 'floor'),
-    [campusLocations]
+  const floorOptions = useMemo(
+    () => getFloorFilterOptions(campusLocations, selectedBlockId),
+    [campusLocations, selectedBlockId]
   );
+  const effectiveFloorId =
+    selectedFloorId !== 'ALL' && !floorOptions.some((f) => f.value === selectedFloorId)
+      ? 'ALL'
+      : selectedFloorId;
   const buildings = useMemo(
     () =>
       campusLocations.filter(
@@ -74,7 +80,7 @@ export function DirectoryPage() {
   );
 
   const hasStructuredFilters =
-    blocks.length > 0 || floors.length > 0 || buildings.length > 0 || areas.length > 0;
+    blocks.length > 0 || floorOptions.length > 0 || buildings.length > 0 || areas.length > 0;
 
   const filteredWaterPoints = useMemo(() => {
     return filterWaterPointsStructured({
@@ -84,7 +90,7 @@ export function DirectoryPage() {
       resolvedReportsMap,
       activeFilter,
       selectedBlockId,
-      selectedFloorId,
+      selectedFloorId: effectiveFloorId,
       selectedBuildingId,
       selectedAreaId,
       selectedType,
@@ -98,7 +104,7 @@ export function DirectoryPage() {
     resolvedReportsMap,
     activeFilter,
     selectedBlockId,
-    selectedFloorId,
+    effectiveFloorId,
     selectedBuildingId,
     selectedAreaId,
     selectedType,
@@ -108,7 +114,7 @@ export function DirectoryPage() {
   const anyFilterActive =
     activeFilter !== 'all' ||
     selectedBlockId !== 'ALL' ||
-    selectedFloorId !== 'ALL' ||
+    effectiveFloorId !== 'ALL' ||
     selectedBuildingId !== 'ALL' ||
     selectedAreaId !== 'ALL' ||
     selectedType !== 'ALL' ||
@@ -162,7 +168,21 @@ export function DirectoryPage() {
 
         {/* ── 2. Campus Overview Stat Cards ──────────────────────────────── */}
         <section aria-label="Campus Overview Statistics">
-          <div className="grid grid-cols-2 desk:grid-cols-4 gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-3">
+            <div>
+              <h2 className="text-base sm:text-lg font-bold font-heading text-[#102454]">
+                Campus Overview
+              </h2>
+              <p className="text-xs text-[#5A6B87]">
+                Latest human-reported status across campus facilities (not sensor-verified)
+              </p>
+            </div>
+            <div className="text-[11px] text-[#8C9CB3] font-medium hidden sm:block">
+              Click any metric to filter the directory
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <StatusTile
               id="filter-tile-all"
               label="Total Water Points"
@@ -177,16 +197,16 @@ export function DirectoryPage() {
               label="Staff Resolved"
               count={stats.staffConfirmedResolved}
               type="resolved"
-              description="Inspected and functional"
+              description="Staff confirmed issue addressed"
               active={activeFilter === 'resolved'}
               onClick={() => setActiveFilter('resolved')}
             />
             <StatusTile
               id="filter-tile-none"
-              label="No Recent Report"
+              label="Unknown / No Recent Report"
               count={stats.noRecentReport}
               type="none"
-              description="Standard campus routine"
+              description="No current issue report submitted"
               active={activeFilter === 'none'}
               onClick={() => setActiveFilter('none')}
             />
@@ -218,6 +238,9 @@ export function DirectoryPage() {
           <ReportIssueCard />
           <HydrationReminderCard />
         </section>
+
+        {/* ── 2d. WhatsApp Quick Report with QR Code ────────────────────── */}
+        <WhatsAppReportCard />
 
         {/* ── 3. Water Points Directory ──────────────────────────────────── */}
         <section
@@ -383,15 +406,15 @@ export function DirectoryPage() {
 
                 <select
                   aria-label="Filter by floor"
-                  value={selectedFloorId}
+                  value={effectiveFloorId}
                   onChange={(e) => setSelectedFloorId(e.target.value)}
-                  disabled={floors.length === 0}
+                  disabled={floorOptions.length === 0}
                   className="min-h-[40px] md:min-h-[36px] py-1.5 px-2.5 bg-[#F8F9FC] text-[#142D55] border border-[rgba(190,175,135,0.32)] rounded-[7px] text-xs font-medium focus:bg-white focus:border-[#193C70] cursor-pointer disabled:opacity-50"
                 >
                   <option value="ALL">All Floors</option>
-                  {floors.map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {f.name}
+                  {floorOptions.map((f) => (
+                    <option key={f.value} value={f.value}>
+                      {f.label}
                     </option>
                   ))}
                 </select>

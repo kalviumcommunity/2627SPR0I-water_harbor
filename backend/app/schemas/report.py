@@ -26,6 +26,7 @@ class PublicIssueReportResponse(BaseModel):
     water_point_id: int
     description: str
     status: str
+    source: str = "web"
     reported_at: datetime
     resolved_at: Optional[datetime] = None
     confirmation_count: int = 0
