@@ -258,16 +258,23 @@ Configure these separately for the **Backend** and **Frontend** services in your
 
 ---
 
-## 6. Production Deployment (Render Blueprint)
+## 6. Deployment (Render Free-Tier Blueprint)
 
-The repository includes a production-ready `render.yaml` Blueprint that provisions:
-- **Persistent PostgreSQL 17 (`water-harbor-db`, plan `basic-256mb`)** — does not expire after 30 days.
-- **Always-on FastAPI Backend (`water-harbor-backend`, plan `starter`)** — runs `alembic upgrade head` automatically via `preDeployCommand` before each release and exposes `/ready`.
+The repository includes a zero-cost `render.yaml` Blueprint (region: `singapore`) that provisions:
+- **Free PostgreSQL 17 (`water-harbor-db`, `plan: free`)**
+- **Free Docker FastAPI Backend (`water-harbor-backend`, `plan: free`)** — runs `sh /app/render-start.sh`, which executes `alembic upgrade head` before starting Uvicorn and exposes `/ready`.
 - **Static React Frontend (`water-harbor-frontend`)** — builds `frontend/dist` with SPA routing.
+
+> **Free-Tier Deployment Limitations**
+> - **Idle sleep:** The free backend web service spins down after **15 minutes of inactivity**, causing cold-start latency on the next request.
+> - **30-day database expiry:** Render's free PostgreSQL instance **expires after 30 days**.
+> - **Storage & backups:** Free PostgreSQL is limited to **1 GB storage** and includes **no automated backups**.
+> - **Manual exports required:** Export your database with `pg_dump` before the 30-day expiry window if you need to preserve data.
+> - **WhatsApp webhooks unsuitable on free tier:** Because a sleeping free backend can miss or time out Meta webhook deliveries, `WHATSAPP_ENABLED` stays `false` in `render.yaml` and free-tier hosting is **not suitable for reliable always-on WhatsApp webhook production use**.
 
 After connecting the Blueprint and setting the `sync: false` environment variables above:
 1. Verify `GET https://<your-backend-service>.onrender.com/ready` returns `200 OK`.
-2. Provision production campus locations and water points via Render Shell (or locally against the production `DATABASE_URL`):
+2. Provision campus locations and water points via Render Shell (or locally against the Render `DATABASE_URL`):
    ```bash
    python -m app.cli.init_campus_inventory --file /path/to/campus_inventory.json --dry-run
    python -m app.cli.init_campus_inventory --file /path/to/campus_inventory.json
@@ -276,7 +283,7 @@ After connecting the Blueprint and setting the `sync: false` environment variabl
    ```bash
    python -m app.cli.provision_staff --identifier <staff-id> --display-name "<Full Name>" --role admin
    ```
-4. Trigger a frontend rebuild in Render after setting `VITE_API_URL` and `VITE_WHATSAPP_REPORT_NUMBER` so Vite embeds the live values into the static bundle.
+4. Trigger a frontend rebuild in Render after setting `VITE_API_URL` (and `VITE_WHATSAPP_REPORT_NUMBER` if applicable) so Vite embeds the live values into the static bundle.
 
 
 

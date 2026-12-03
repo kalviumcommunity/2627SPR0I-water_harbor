@@ -1,19 +1,20 @@
-# Render Blueprint for Water Harbour — Campus WaterPoint Board
+# Render Blueprint for Water Harbour — Campus WaterPoint Board (Free Tier)
 # Connect this repository in Render Dashboard -> Blueprints to provision:
-#   1. Persistent managed PostgreSQL 17 database (`basic-256mb` — does NOT expire after 30 days)
-#   2. Always-on FastAPI backend (`starter` — HTTPS, /ready health check, automatic Alembic migrations)
+#   1. Free managed PostgreSQL 17 database (region: singapore; expires after 30 days, 1 GB, no backups)
+#   2. Free Docker FastAPI backend (region: singapore; runs Alembic migrations via /app/render-start.sh)
 #   3. Static React frontend (SPA rewrite, build-time API URL & WhatsApp QR config)
 #
 # All secrets, service URLs, and external Meta WhatsApp credentials use `sync: false`
 # and must be entered in the Render Dashboard; never commit credentials to Git.
+# Free-tier backend sleeps after 15 minutes idle, so WHATSAPP_ENABLED remains false.
 
 databases:
   - name: water-harbor-db
     databaseName: waterpoint_db
     user: waterharbor
     postgresMajorVersion: "17"
-    # Persistent production PostgreSQL plan (never use Render's expiring `free` DB in production)
-    plan: basic-256mb
+    plan: free
+    region: singapore
 
 services:
   # ── Backend API Service (FastAPI + Uvicorn) ────────────────────────────────
@@ -22,10 +23,11 @@ services:
     runtime: docker
     dockerfilePath: ./backend/Dockerfile
     dockerContext: ./backend
-    # Always-on plan prevents cold-start spin-down timeouts on Meta WhatsApp webhooks
-    plan: starter
+    plan: free
+    region: singapore
     healthCheckPath: /ready
-    preDeployCommand: alembic upgrade head
+    # Free web services do not support preDeployCommand; run migrations before Uvicorn
+    dockerCommand: sh /app/render-start.sh
     envVars:
       - key: ENVIRONMENT
         value: production
@@ -54,7 +56,7 @@ services:
         value: "false"
       - key: STORAGE_BACKEND
         value: s3
-      # Meta WhatsApp Cloud API (set WHATSAPP_ENABLED=true after adding production Meta credentials)
+      # Meta WhatsApp Cloud API (kept disabled on Render free tier due to 15-min idle sleep)
       - key: WHATSAPP_ENABLED
         value: "false"
       - key: WHATSAPP_VERIFY_TOKEN
