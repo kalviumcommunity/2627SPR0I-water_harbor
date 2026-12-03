@@ -3,10 +3,16 @@
  * Campus: CHRIST (Deemed to be University), Bengaluru
  */
 
+export const BRAND = {
+  university: 'CHRIST UNIVERSITY',
+  product: 'Water Harbour',
+  tagline: 'Campus WaterPoint Board',
+};
+
 export const APP_CONFIG = {
   UNIVERSITY_NAME: 'CHRIST (Deemed to be University)',
   CAMPUS_NAME: 'Bangalore Central Campus',
-  APP_TITLE: 'Campus WaterPoint Board',
+  APP_TITLE: BRAND.tagline,
   SPRINT: '2627SPR0I',
   DISCLAIMER:
     'Human-reported status board for campus dispensers. This system does not use IoT sensors or provide real-time sensor verification.',
