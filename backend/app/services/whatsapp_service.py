@@ -62,7 +62,7 @@ class MetaWhatsAppClient:
         self,
         access_token: str,
         phone_number_id: str,
-        api_version: str = "v21.0",
+        api_version: str = "v27.0",
         base_url: str = "https://graph.facebook.com",
         timeout_seconds: float = 10.0,
     ) -> None:

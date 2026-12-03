@@ -383,7 +383,7 @@ def test_meta_whatsapp_client_outbound_request_mocked(caplog):
     client = MetaWhatsAppClient(
         access_token=TEST_ACCESS_TOKEN,
         phone_number_id=TEST_PHONE_NUMBER_ID,
-        api_version="v21.0",
+        api_version="v27.0",
     )
 
     with patch("urllib.request.urlopen", return_value=mock_resp) as mock_urlopen:
@@ -393,7 +393,7 @@ def test_meta_whatsapp_client_outbound_request_mocked(caplog):
     assert ok is True
     mock_urlopen.assert_called_once()
     req = mock_urlopen.call_args[0][0]
-    assert req.full_url == f"https://graph.facebook.com/v21.0/{TEST_PHONE_NUMBER_ID}/messages"
+    assert req.full_url == f"https://graph.facebook.com/v27.0/{TEST_PHONE_NUMBER_ID}/messages"
     assert req.headers["Authorization"] == f"Bearer {TEST_ACCESS_TOKEN}"
     sent_json = json.loads(req.data.decode("utf-8"))
     assert sent_json["messaging_product"] == "whatsapp"

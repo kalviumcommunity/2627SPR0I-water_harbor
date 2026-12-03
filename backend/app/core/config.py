@@ -113,7 +113,7 @@ class Settings(BaseSettings):
     WHATSAPP_APP_SECRET: Optional[str] = None
     WHATSAPP_ACCESS_TOKEN: Optional[str] = None
     WHATSAPP_PHONE_NUMBER_ID: Optional[str] = None
-    WHATSAPP_API_VERSION: str = "v21.0"
+    WHATSAPP_API_VERSION: str = "v27.0"
     WHATSAPP_GRAPH_API_BASE_URL: str = "https://graph.facebook.com"
 
     model_config = SettingsConfigDict(

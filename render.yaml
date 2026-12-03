@@ -1,25 +1,29 @@
 # Render Blueprint for Water Harbour — Campus WaterPoint Board
 # Connect this repository in Render Dashboard -> Blueprints to provision:
-#   1. Managed PostgreSQL database
-#   2. FastAPI backend (HTTPS, /ready health check, automatic Alembic migrations)
-#   3. Static React frontend (SPA rewrite, build-time API & WhatsApp QR config)
+#   1. Persistent managed PostgreSQL 17 database (`basic-256mb` — does NOT expire after 30 days)
+#   2. Always-on FastAPI backend (`starter` — HTTPS, /ready health check, automatic Alembic migrations)
+#   3. Static React frontend (SPA rewrite, build-time API URL & WhatsApp QR config)
 #
-# All secrets and external Meta WhatsApp credentials use `sync: false` and must
-# be entered in the Render Dashboard; never commit credentials to Git.
+# All secrets, service URLs, and external Meta WhatsApp credentials use `sync: false`
+# and must be entered in the Render Dashboard; never commit credentials to Git.
 
 databases:
   - name: water-harbor-db
     databaseName: waterpoint_db
     user: waterharbor
-    plan: free
+    postgresMajorVersion: "17"
+    # Persistent production PostgreSQL plan (never use Render's expiring `free` DB in production)
+    plan: basic-256mb
 
 services:
+  # ── Backend API Service (FastAPI + Uvicorn) ────────────────────────────────
   - type: web
     name: water-harbor-backend
     runtime: docker
     dockerfilePath: ./backend/Dockerfile
     dockerContext: ./backend
-    plan: free
+    # Always-on plan prevents cold-start spin-down timeouts on Meta WhatsApp webhooks
+    plan: starter
     healthCheckPath: /ready
     preDeployCommand: alembic upgrade head
     envVars:
@@ -41,12 +45,16 @@ services:
         value: "1"
       - key: SAME_ORIGIN_DEPLOYMENT
         value: "false"
+      # Set to JSON array containing your actual Render frontend URL, e.g.:
+      # ["https://water-harbor-frontend.onrender.com"]
       - key: CORS_ORIGINS
         sync: false
+      # Photo uploads disabled until external S3/R2 bucket credentials are attached
       - key: PHOTO_UPLOADS_ENABLED
         value: "false"
       - key: STORAGE_BACKEND
         value: s3
+      # Meta WhatsApp Cloud API (set WHATSAPP_ENABLED=true after adding production Meta credentials)
       - key: WHATSAPP_ENABLED
         value: "false"
       - key: WHATSAPP_VERIFY_TOKEN
@@ -58,8 +66,9 @@ services:
       - key: WHATSAPP_PHONE_NUMBER_ID
         sync: false
       - key: WHATSAPP_API_VERSION
-        value: v21.0
+        value: v27.0
 
+  # ── Frontend Static Site (React + Vite) ────────────────────────────────────
   - type: web
     name: water-harbor-frontend
     runtime: static
@@ -71,8 +80,12 @@ services:
         source: /*
         destination: /index.html
     envVars:
+      # Set to your actual Render backend HTTPS URL (no trailing slash), e.g.:
+      # https://water-harbor-backend.onrender.com
       - key: VITE_API_URL
         sync: false
+      # Set to your verified production WhatsApp Business E.164 phone number (e.g. 91XXXXXXXXXX)
+      # Never set Meta's sandbox test number in production
       - key: VITE_WHATSAPP_REPORT_NUMBER
         sync: false
       - key: VITE_WHATSAPP_DEFAULT_MESSAGE
