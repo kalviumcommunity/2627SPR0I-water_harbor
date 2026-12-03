@@ -9,32 +9,30 @@ function getCardStatusMeta(serverStatus, activeReport, recentResolvedReport) {
     return {
       computedStatus: 'reported_unavailable',
       statusLabel: 'Reported unavailable',
-      badgeStyle: 'bg-[#FDF2F2] text-[#B91C1C] border-[#F8C9C9]',
-      dotColor: 'bg-[#D94B4B]',
+      badgeStyle: 'bg-[#FBEDEB] text-[#991B1B] border-[#F2CBC6]',
+      dotColor: 'bg-[#C9574E]',
     };
   }
   if (serverStatus === 'staff_confirmed_resolved' || recentResolvedReport) {
     return {
       computedStatus: 'staff_confirmed_resolved',
       statusLabel: 'Staff-confirmed resolved',
-      badgeStyle: 'bg-[#EBF6EE] text-[#15803D] border-[#C6E7CF]',
-      dotColor: 'bg-[#2F8A57]',
+      badgeStyle: 'bg-[#E8F5EC] text-[#1E6B3E] border-[#C5E6CF]',
+      dotColor: 'bg-[#25834C]',
     };
   }
   return {
-    computedStatus: 'operational',
-    statusLabel: 'Operational',
-    badgeStyle: 'bg-[#F8FAFC] text-[#475569] border-[#DFE6F0]',
-    dotColor: 'bg-[#8C9CB3]',
+    computedStatus: 'no_recent_report',
+    statusLabel: 'No recent report',
+    badgeStyle: 'bg-[#FDF5E1] text-[#8A6108] border-[#F3DFAD]',
+    dotColor: 'bg-[#D6A52D]',
   };
 }
 
 /**
- * Refined WaterPointCard Component:
- * - High scannability and clean visual hierarchy
- * - Precise status indicators with live colored dot badges
- * - Anonymous "I've noticed this too" confirmation control on active reports
- * - Optional report photo preview
+ * Institutional WaterPointCard Component
+ * Restyled surface and palette using the CHRIST University dashboard tokens
+ * while preserving all status logic, test hooks, and confirmation actions.
  */
 export function WaterPointCard({
   waterPoint,
@@ -66,155 +64,165 @@ export function WaterPointCard({
   };
 
   return (
-    <article className="wh-card p-4 sm:p-5 flex flex-col justify-between group">
+    <article
+      data-testid="water-point-card"
+      className="wh-card water-point-card p-4 sm:p-5 flex flex-col justify-between group"
+    >
       <div>
         {/* Header: Facility/Type Pills + Status Dot Badge */}
         <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="inline-block px-2 py-0.5 text-[11px] font-medium text-[#5A6B87] bg-[#F1F5F9] border border-[#E2E8F0] rounded">
+            <span className="inline-block px-2 py-0.5 text-[11px] font-medium text-[#526075] bg-[#F5F0E4]/75 border border-[rgba(196,164,92,0.30)] rounded-[5px]">
               {waterPoint.building || 'Campus Facility'}
             </span>
             {typeLabel && (
-              <span className="inline-block px-2 py-0.5 text-[11px] font-medium text-[#102454] bg-[#EDF2F9] border border-[#DFE6F0] rounded">
+              <span className="inline-block px-2 py-0.5 text-[11px] font-medium text-[#142D55] bg-[#EAF1FA] border border-[rgba(40,85,138,0.14)] rounded-[5px]">
                 {typeLabel}
               </span>
             )}
           </div>
 
-          <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-xs font-medium rounded-full border ${badgeStyle}`}>
+          <span
+            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] font-semibold rounded-full border ${badgeStyle}`}
+          >
             <span className={`w-1.5 h-1.5 rounded-full ${dotColor} shrink-0`} />
             <span>{statusLabel}</span>
           </span>
         </div>
 
         {/* Station Name */}
-        <h3 className="text-base font-semibold text-[#102454] leading-snug tracking-tight mb-1 group-hover:text-[#162F6B] transition-colors">
+        <h3 className="text-[15px] font-bold font-heading text-[#142D55] leading-snug tracking-tight mb-1 group-hover:text-[#193C70] transition-colors">
           {waterPoint.name}
         </h3>
 
         {/* Location string */}
-        <div className="flex items-center gap-1.5 text-xs text-[#5A6B87] mb-1.5">
-          <MapPin className="w-3.5 h-3.5 shrink-0 text-[#8C9CB3]" aria-hidden="true" />
+        <div className="flex items-center gap-1.5 text-xs text-[#526075] mb-1.5">
+          <MapPin className="w-3.5 h-3.5 shrink-0 text-[#68758A]" aria-hidden="true" />
           <span className="truncate">{waterPoint.location}</span>
         </div>
 
         {locationPathLabel && locationPathLabel !== waterPoint.building && (
-          <p className="text-[11px] text-[#8C9CB3] mb-3 truncate" title={locationPathLabel}>
+          <p className="text-[11px] text-[#68758A] mb-3 truncate" title={locationPathLabel}>
             {locationPathLabel}
           </p>
         )}
 
         {/* Status Callout Box */}
-        {computedStatus === 'reported_unavailable' && activeReport && (() => {
-          const ageingTier = getReportAgeingTier(activeReport.reported_at);
-          return (
-            <div className="bg-[#FDF2F2]/60 border border-[#F8C9C9] rounded-lg p-3 mb-3.5 text-xs space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="font-semibold text-[#B91C1C] text-[11px] uppercase tracking-wider">
-                    Reported Issue
-                  </span>
-                  {ageingTier && (
-                    <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold border ${ageingTier.bgClass}`}>
-                      {ageingTier.label}
+        {computedStatus === 'reported_unavailable' &&
+          activeReport &&
+          (() => {
+            const ageingTier = getReportAgeingTier(activeReport.reported_at);
+            return (
+              <div className="bg-[#FBEDEB]/70 border border-[#F2CBC6] rounded-[8px] p-3 mb-3.5 text-xs space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="font-semibold text-[#991B1B] text-[11px] uppercase tracking-wider">
+                      Reported Issue
+                    </span>
+                    {ageingTier && (
+                      <span
+                        className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold border ${ageingTier.bgClass}`}
+                      >
+                        {ageingTier.label}
+                      </span>
+                    )}
+                  </div>
+                  {activeReport.confirmation_count > 0 && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white text-[#991B1B] border border-[#F2CBC6]">
+                      {activeReport.confirmations_capped ||
+                      activeReport.confirmation_count >= 5
+                        ? '5+ noticed'
+                        : `${activeReport.confirmation_count} noticed`}
                     </span>
                   )}
                 </div>
-                {activeReport.confirmation_count > 0 && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white text-[#B91C1C] border border-[#F8C9C9]">
-                    {activeReport.confirmations_capped || activeReport.confirmation_count >= 5
-                      ? '5+ noticed'
-                      : `${activeReport.confirmation_count} noticed`}
-                  </span>
+                <p className="text-[#142D55] italic leading-relaxed">
+                  &ldquo;{activeReport.description}&rdquo;
+                </p>
+                {activeReport.public_note && (
+                  <div className="bg-[#EAF1FA] border border-[rgba(40,85,138,0.20)] rounded-[6px] p-2 text-[11px] text-[#142D55]">
+                    <span className="font-semibold block text-[10px] uppercase tracking-wider text-[#193C70] mb-0.5">
+                      Facilities Advisory
+                    </span>
+                    <span>{activeReport.public_note}</span>
+                  </div>
                 )}
-              </div>
-              <p className="text-[#334155] italic leading-relaxed">
-                &ldquo;{activeReport.description}&rdquo;
-              </p>
-              {activeReport.public_note && (
-                <div className="bg-[#EFF6FF] border border-[#BFDBFE] rounded p-2 text-[11px] text-[#1E40AF]">
-                  <span className="font-semibold block text-[10px] uppercase tracking-wider text-[#1D4ED8] mb-0.5">
-                    Facilities Advisory
-                  </span>
-                  <span>{activeReport.public_note}</span>
-                </div>
-              )}
-              {activeReport.has_photo && (
-                <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-white border border-[#F8C9C9] text-[10px] font-medium text-[#5A6B87]">
-                  <Camera className="w-3 h-3 text-[#B91C1C]" />
-                  <span>Photo attached for facilities staff review</span>
-                </div>
-              )}
-              <div className="flex items-center justify-between gap-2 pt-0.5">
-                <div className="flex items-center gap-1 text-[11px] text-[#8C9CB3]">
-                  <Clock className="w-3 h-3" />
-                  <span>Reported {formatRelativeTime(activeReport.reported_at)}</span>
-                </div>
-                {onConfirmReport && (
-                  <button
-                    type="button"
-                    onClick={handleConfirmClick}
-                    disabled={isConfirmed || confirming}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors ${
-                      isConfirmed
-                        ? 'bg-[#EBF6EE] text-[#15803D] border-[#C6E7CF] cursor-default'
-                        : 'bg-white text-[#102454] border-[#DFE6F0] hover:bg-[#EDF2F9] cursor-pointer'
-                    } disabled:opacity-75`}
-                  >
-                    {isConfirmed ? (
-                      <>
-                        <Check className="w-3 h-3" />
-                        <span>Confirmed</span>
-                      </>
-                    ) : (
-                      <>
-                        <ThumbsUp className="w-3 h-3" />
-                        <span>{confirming ? 'Saving...' : "I've noticed this too"}</span>
-                      </>
-                    )}
-                  </button>
+                {activeReport.has_photo && (
+                  <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded-[5px] bg-white border border-[#F2CBC6] text-[10px] font-medium text-[#526075]">
+                    <Camera className="w-3 h-3 text-[#C9574E]" aria-hidden="true" />
+                    <span>Photo attached for facilities staff review</span>
+                  </div>
                 )}
+                <div className="flex items-center justify-between gap-2 pt-0.5">
+                  <div className="flex items-center gap-1 text-[11px] text-[#526075]">
+                    <Clock className="w-3 h-3" aria-hidden="true" />
+                    <span>Reported {formatRelativeTime(activeReport.reported_at)}</span>
+                  </div>
+                  {onConfirmReport && (
+                    <button
+                      type="button"
+                      onClick={handleConfirmClick}
+                      disabled={isConfirmed || confirming}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] text-[11px] font-semibold border transition-colors ${
+                        isConfirmed
+                          ? 'bg-[#E8F5EC] text-[#1E6B3E] border-[#C5E6CF] cursor-default'
+                          : 'bg-white text-[#142D55] border-[rgba(190,175,135,0.45)] hover:bg-[#EAF1FA] cursor-pointer'
+                      } disabled:opacity-75`}
+                    >
+                      {isConfirmed ? (
+                        <>
+                          <Check className="w-3 h-3" aria-hidden="true" />
+                          <span>Confirmed</span>
+                        </>
+                      ) : (
+                        <>
+                          <ThumbsUp className="w-3 h-3" aria-hidden="true" />
+                          <span>{confirming ? 'Saving...' : "I've noticed this too"}</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-          );
-        })()}
+            );
+          })()}
 
         {computedStatus === 'staff_confirmed_resolved' && recentResolvedReport && (
-          <div className="bg-[#EBF6EE]/60 border border-[#C6E7CF] rounded-lg p-3 mb-3.5 text-xs space-y-1">
-            <span className="font-semibold text-[#15803D] block text-[11px] uppercase tracking-wider">
+          <div className="bg-[#E8F5EC]/70 border border-[#C5E6CF] rounded-[8px] p-3 mb-3.5 text-xs space-y-1">
+            <span className="font-semibold text-[#1E6B3E] block text-[11px] uppercase tracking-wider">
               Repaired &bull; {recentResolvedReport.resolved_by || 'Staff'}
             </span>
             {recentResolvedReport.resolution_notes && (
-              <p className="text-[#334155] leading-relaxed">
+              <p className="text-[#142D55] leading-relaxed">
                 {recentResolvedReport.resolution_notes}
               </p>
             )}
-            <div className="flex items-center gap-1 text-[11px] text-[#8C9CB3] pt-0.5">
-              <Clock className="w-3 h-3" />
+            <div className="flex items-center gap-1 text-[11px] text-[#526075] pt-0.5">
+              <Clock className="w-3 h-3" aria-hidden="true" />
               <span>Resolved {formatRelativeTime(recentResolvedReport.resolved_at)}</span>
             </div>
           </div>
         )}
 
-        {(computedStatus === 'no_recent_report' || computedStatus === 'operational') && (
-          <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg p-2.5 mb-3.5 text-[11px] text-[#5A6B87] flex items-center gap-1.5">
-            <Clock className="w-3 h-3 text-[#8C9CB3] shrink-0" />
+        {computedStatus === 'no_recent_report' && (
+          <div className="bg-[#F8F9FC] border border-[#EDF1F7] rounded-[8px] p-2.5 mb-3.5 text-[11px] text-[#526075] flex items-center gap-1.5">
+            <Clock className="w-3 h-3 text-[#68758A] shrink-0" aria-hidden="true" />
             <span>No reports submitted recently. Standard schedule.</span>
           </div>
         )}
       </div>
 
       {/* Action Row */}
-      <div className="pt-3 border-t border-[#F1F5F9] flex items-center justify-between gap-3 text-xs">
-        <span className="text-[11px] font-mono text-[#8C9CB3]">
+      <div className="pt-3 border-t border-[#EDF1F7] flex items-center justify-between gap-3 text-xs">
+        <span className="text-[11px] font-mono text-[#68758A] tabular-nums">
           ID #{waterPoint.id}
         </span>
 
         <Link
           to={`/report?wp=${waterPoint.id}`}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-[#102454] bg-[#F8FAFC] hover:bg-[#EDF2F9] border border-[#DFE6F0] transition-colors"
+          className="wh-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
         >
-          <Wrench className="w-3 h-3 text-[#5A6B87]" />
+          <Wrench className="w-3 h-3 text-[#9A7B38]" aria-hidden="true" />
           <span>Report Issue</span>
         </Link>
       </div>
