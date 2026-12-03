@@ -12,6 +12,8 @@ import { STAFF_REFRESH_INTERVAL_MS, startDashboardPolling } from '../lib/reliabi
 import {
   WATER_POINT_TYPE_OPTIONS,
   filterWaterPointsStructured,
+  buildLocationBreadcrumb,
+  getFloorsForBlock,
 } from '../lib/locationFilters';
 
 /**
@@ -55,7 +57,11 @@ export function DirectoryPage() {
     [campusLocations]
   );
   const floors = useMemo(
-    () => campusLocations.filter((l) => l.location_type === 'floor'),
+    () => getFloorsForBlock(campusLocations, selectedBlockId),
+    [campusLocations, selectedBlockId]
+  );
+  const locationsById = useMemo(
+    () => new Map(campusLocations.map((location) => [location.id, location])),
     [campusLocations]
   );
   const buildings = useMemo(
@@ -354,7 +360,10 @@ export function DirectoryPage() {
                 <select
                   aria-label="Filter by block"
                   value={selectedBlockId}
-                  onChange={(e) => setSelectedBlockId(e.target.value)}
+                  onChange={(e) => {
+                    setSelectedBlockId(e.target.value);
+                    setSelectedFloorId('ALL');
+                  }}
                   disabled={blocks.length === 0}
                   className="min-h-[40px] md:min-h-[36px] py-1.5 px-2.5 bg-[#F8F9FC] text-[#142D55] border border-[rgba(190,175,135,0.32)] rounded-[7px] text-xs font-medium focus:bg-white focus:border-[#193C70] cursor-pointer disabled:opacity-50"
                 >
@@ -391,7 +400,7 @@ export function DirectoryPage() {
                   <option value="ALL">All Floors</option>
                   {floors.map((f) => (
                     <option key={f.id} value={f.id}>
-                      {f.name}
+                      {buildLocationBreadcrumb(f, locationsById)}
                     </option>
                   ))}
                 </select>
