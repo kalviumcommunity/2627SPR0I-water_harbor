@@ -30,15 +30,24 @@ export function Footer() {
         {/* Footer Navigation */}
         <nav
           aria-label="Footer Navigation"
-          className="flex flex-wrap items-center justify-center gap-5 text-[#526075] font-medium"
+          className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-[#526075] font-medium"
         >
-          <Link to="/" className="hover:text-[#142D55] transition-colors">
+          <Link
+            to="/"
+            className="min-h-[40px] md:min-h-0 inline-flex items-center hover:text-[#142D55] transition-colors"
+          >
             Water Points Directory
           </Link>
-          <Link to="/report" className="hover:text-[#142D55] transition-colors">
+          <Link
+            to="/report"
+            className="min-h-[40px] md:min-h-0 inline-flex items-center hover:text-[#142D55] transition-colors"
+          >
             Report an Issue
           </Link>
-          <Link to="/staff" className="hover:text-[#142D55] transition-colors">
+          <Link
+            to="/staff"
+            className="min-h-[40px] md:min-h-0 inline-flex items-center hover:text-[#142D55] transition-colors"
+          >
             Facilities Portal
           </Link>
         </nav>

@@ -6,7 +6,7 @@ import { Droplet } from 'lucide-react';
  */
 export function HydrationReminderCard() {
   return (
-    <div className="wh-card relative overflow-hidden min-h-[78px] px-4 py-3.5 flex items-center gap-3">
+    <div className="wh-card relative overflow-hidden min-h-[74px] px-4 py-3 flex items-center gap-3">
       <div
         aria-hidden="true"
         className="w-[42px] h-[42px] rounded-full bg-[#EAF1FA] border border-[rgba(40,85,138,0.14)] flex items-center justify-center shrink-0"

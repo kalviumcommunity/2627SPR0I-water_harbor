@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 @theme {
+  --breakpoint-desk: 75rem; /* 1200px */
+
   /* Institutional Palette (kept compatible with existing token names) */
   --color-navy: #142d55;
   --color-navy-deep: #142d55;

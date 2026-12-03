@@ -7,7 +7,7 @@ import { GlassWater, ArrowRight } from 'lucide-react';
  */
 export function ReportIssueCard() {
   return (
-    <div className="wh-card min-h-[78px] px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="wh-card min-h-[74px] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div className="flex items-center gap-3 min-w-0">
         <div
           aria-hidden="true"
@@ -28,7 +28,7 @@ export function ReportIssueCard() {
 
       <Link
         to="/report"
-        className="wh-btn-gold min-h-[34px] px-3.5 py-2 text-[11px] font-semibold rounded-[6px] inline-flex items-center justify-center gap-1.5 shrink-0 self-start sm:self-center"
+        className="wh-btn-gold min-h-[40px] md:min-h-[34px] px-3.5 py-2 text-[11px] font-semibold rounded-[6px] inline-flex items-center justify-center gap-1.5 shrink-0 self-start sm:self-center"
       >
         <span>Report an Issue</span>
         <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />

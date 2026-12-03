@@ -163,7 +163,7 @@ export function WaterPointCard({
                       type="button"
                       onClick={handleConfirmClick}
                       disabled={isConfirmed || confirming}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] text-[11px] font-semibold border transition-colors ${
+                      className={`min-h-[40px] md:min-h-[28px] inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] text-[11px] font-semibold border transition-colors ${
                         isConfirmed
                           ? 'bg-[#E8F5EC] text-[#1E6B3E] border-[#C5E6CF] cursor-default'
                           : 'bg-white text-[#142D55] border-[rgba(190,175,135,0.45)] hover:bg-[#EAF1FA] cursor-pointer'
@@ -220,7 +220,7 @@ export function WaterPointCard({
 
         <Link
           to={`/report?wp=${waterPoint.id}`}
-          className="wh-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
+          className="wh-btn-secondary min-h-[40px] md:min-h-[32px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
         >
           <Wrench className="w-3 h-3 text-[#9A7B38]" aria-hidden="true" />
           <span>Report Issue</span>

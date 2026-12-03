@@ -20,6 +20,7 @@ const INDICATOR_STYLES = {
 
 /**
  * Compact tinted status sub-indicator inside each BlockCard.
+ * Stacks cleanly below 380px so labels never truncate at 320px width.
  */
 export function StatusIndicator({ type = 'resolved', count = 0, label }) {
   const style = INDICATOR_STYLES[type] || INDICATOR_STYLES.resolved;
@@ -27,15 +28,20 @@ export function StatusIndicator({ type = 'resolved', count = 0, label }) {
 
   return (
     <div
-      className={`rounded-[7px] px-2 py-1.5 flex items-center gap-1.5 min-w-0 ${style.boxClass}`}
+      className={`rounded-[7px] px-2 py-1.5 flex flex-col min-[380px]:flex-row min-[380px]:items-center gap-0.5 min-[380px]:gap-1.5 min-w-0 ${style.boxClass}`}
     >
-      <Icon
-        aria-hidden="true"
-        className={`w-3.5 h-3.5 shrink-0 ${style.iconClass}`}
-        strokeWidth={2.3}
-      />
+      <div className="flex items-center gap-1 min-[380px]:contents">
+        <Icon
+          aria-hidden="true"
+          className={`w-3.5 h-3.5 shrink-0 ${style.iconClass}`}
+          strokeWidth={2.3}
+        />
+        <span className="text-[12px] font-bold text-[#142D55] tabular-nums leading-tight min-[380px]:hidden">
+          {count}
+        </span>
+      </div>
       <div className="min-w-0 leading-tight text-left">
-        <div className="text-[12px] font-bold text-[#142D55] tabular-nums leading-tight">
+        <div className="hidden min-[380px]:block text-[12px] font-bold text-[#142D55] tabular-nums leading-tight">
           {count}
         </div>
         <div className="text-[10px] font-medium text-[#4A5668] leading-tight truncate">

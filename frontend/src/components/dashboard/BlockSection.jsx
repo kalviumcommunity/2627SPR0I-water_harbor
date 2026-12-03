@@ -16,13 +16,13 @@ export function BlockSection({
     return (
       <section
         aria-label="Water Points by Block"
-        className="rounded-[12px] bg-white/90 border border-[rgba(190,175,135,0.22)] p-4 sm:p-5 shadow-[0_2px_8px_rgba(25,45,75,0.03)] space-y-3.5"
+        className="rounded-[12px] bg-white/90 border border-[rgba(190,175,135,0.22)] p-3.5 sm:p-4 shadow-[0_2px_8px_rgba(25,45,75,0.03)] space-y-3"
       >
         <div className="flex items-center justify-between gap-2">
           <div className="h-5 w-44 bg-[#EAF1FA] rounded animate-pulse" />
           <div className="h-4 w-40 bg-[#EAF1FA] rounded animate-pulse" />
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 min-[1200px]:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 desk:grid-cols-3 gap-3">
           {[1, 2, 3].map((n) => (
             <div
               key={n}
@@ -60,7 +60,7 @@ export function BlockSection({
   return (
     <section
       aria-label="Water Points by Block"
-      className="rounded-[12px] bg-white/90 border border-[rgba(190,175,135,0.22)] p-4 sm:p-5 shadow-[0_2px_8px_rgba(25,45,75,0.03)] space-y-3.5"
+      className="rounded-[12px] bg-white/90 border border-[rgba(190,175,135,0.22)] p-3.5 sm:p-4 shadow-[0_2px_8px_rgba(25,45,75,0.03)] space-y-3"
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
         <div className="flex items-center gap-2">
@@ -86,7 +86,7 @@ export function BlockSection({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 min-[1200px]:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 md:grid-cols-2 desk:grid-cols-3 gap-3">
         {cards.map((card) => (
           <BlockCard
             key={card.id}

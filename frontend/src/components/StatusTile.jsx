@@ -47,32 +47,30 @@ export function StatusTile({
       onClick={onClick}
       aria-pressed={active}
       title={description || undefined}
-      className={`wh-card group relative w-full min-h-[82px] px-3.5 sm:px-4 py-3 flex items-center gap-3 sm:gap-3.5 text-left cursor-pointer ${
-        active
-          ? '!border-[1.5px] !border-[#142D55] bg-[#FFFDF8]'
-          : ''
+      className={`wh-card group relative w-full min-h-[76px] px-3 sm:px-4 py-2.5 sm:py-3 flex items-center gap-2.5 sm:gap-3.5 text-left cursor-pointer ${
+        active ? '!border-[1.5px] !border-[#142D55] bg-[#FFFDF8]' : ''
       }`}
     >
       <div
         aria-hidden="true"
-        className={`w-[42px] h-[42px] rounded-full shrink-0 flex items-center justify-center ${variant.circleClass}`}
+        className={`w-9 h-9 sm:w-[42px] sm:h-[42px] rounded-full shrink-0 flex items-center justify-center ${variant.circleClass}`}
       >
-        <Icon className={`w-5 h-5 ${variant.iconClass}`} strokeWidth={2.2} />
+        <Icon className={`w-4 h-4 sm:w-5 sm:h-5 ${variant.iconClass}`} strokeWidth={2.2} />
       </div>
 
       <div className="flex-1 min-w-0">
-        <div className="flex items-center justify-between gap-1.5">
-          <span className="text-[11px] sm:text-[12px] font-medium text-[#526075] leading-snug truncate">
-            {label}
+        <div className="text-[10px] sm:text-[12px] font-medium text-[#526075] leading-tight">
+          {label}
+        </div>
+        <div className="flex items-baseline justify-between gap-1.5 mt-0.5">
+          <span className="text-[20px] sm:text-[24px] font-bold tracking-tight text-[#142D55] leading-tight tabular-nums font-heading">
+            {count}
           </span>
           {active && (
             <span className="text-[10px] font-semibold text-[#142D55] bg-[#EAF1FA] border border-[rgba(20,45,85,0.12)] px-1.5 py-0.5 rounded shrink-0">
               Filtered
             </span>
           )}
-        </div>
-        <div className="text-[22px] sm:text-[25px] font-bold tracking-tight text-[#142D55] leading-tight tabular-nums font-heading mt-0.5">
-          {count}
         </div>
       </div>
     </button>

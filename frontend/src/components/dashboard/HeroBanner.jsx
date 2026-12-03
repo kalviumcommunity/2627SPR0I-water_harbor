@@ -13,7 +13,7 @@ export function HeroBanner() {
   return (
     <section
       aria-label="Campus Hydration Banner"
-      className="relative w-full h-[140px] sm:h-[156px] rounded-[13px] overflow-hidden wh-hero-gradient shadow-[0_4px_14px_rgba(20,45,85,0.10)] flex items-center"
+      className="relative w-full h-[132px] sm:h-[146px] rounded-[13px] overflow-hidden wh-hero-gradient shadow-[0_4px_14px_rgba(20,45,85,0.10)] flex items-center"
     >
       {campusHeroUrl && (
         <>

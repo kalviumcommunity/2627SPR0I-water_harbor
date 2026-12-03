@@ -75,12 +75,12 @@ export function Navbar() {
       )}
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between min-h-[64px] py-2 gap-3">
+        <div className="flex items-center justify-between min-h-[62px] py-1.5 gap-2.5">
           {/* Left: University Identity + Divider + Product Brand */}
           <div className="flex items-center min-w-0">
             <Link
               to="/"
-              className="flex items-center shrink-0 rounded-[6px]"
+              className="hidden min-[440px]:inline-flex items-center min-h-[40px] md:min-h-0 shrink-0 rounded-[6px]"
               aria-label={`${BRAND.university} — ${BRAND.product} Home`}
             >
               {christEmblemUrl ? (
@@ -97,22 +97,26 @@ export function Navbar() {
             </Link>
 
             <div
-              className="h-8 w-px bg-[#DFE5F0] mx-3 sm:mx-4 shrink-0"
+              className="hidden min-[440px]:block h-8 w-px bg-[#DFE5F0] mx-3 sm:mx-4 shrink-0"
               aria-hidden="true"
             />
 
             <Link
               to="/"
-              className="flex items-center gap-2 min-w-0 group rounded-[6px]"
+              className="min-h-[40px] md:min-h-0 flex items-center gap-2 min-w-0 group rounded-[6px]"
               aria-label={`${BRAND.product} Home`}
             >
-              <div
-                className="w-7 h-7 rounded-full bg-[#EAF1FA] border border-[rgba(40,85,138,0.14)] flex items-center justify-center shrink-0"
+              <Droplet
                 aria-hidden="true"
-              >
-                <Droplet className="w-4 h-4 text-[#142D55] fill-[#142D55]/15" />
-              </div>
+                className="w-6 h-6 text-[#142D55] fill-[#142D55]/15 shrink-0"
+                strokeWidth={2.2}
+              />
               <div className="flex flex-col min-w-0">
+                {!christEmblemUrl && (
+                  <span className="block min-[440px]:hidden text-[10px] font-bold uppercase tracking-[0.05em] text-[#526075] leading-none mb-0.5">
+                    {BRAND.university}
+                  </span>
+                )}
                 <span className="font-heading font-bold text-[15px] sm:text-[16px] leading-tight tracking-tight truncate">
                   <span className="text-[#142D55] group-hover:text-[#193C70] transition-colors">
                     {productLead}
