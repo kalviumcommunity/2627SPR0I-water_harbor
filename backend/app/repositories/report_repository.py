@@ -6,7 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 from app.core.config import settings
 from app.models.issue_event import IssueEvent
-from app.models.report import IssueReport, ReportConfirmation, ReportStatus
+from app.models.report import IssueReport, ReportConfirmation, ReportSource, ReportStatus
 
 
 def encode_cursor(dt: datetime, item_id: int) -> str:
@@ -43,6 +43,17 @@ class ReportRepository:
             db.query(IssueReport)
             .options(joinedload(IssueReport.assigned_staff))
             .filter(IssueReport.id == report_id)
+            .first()
+        )
+
+    def get_by_external_message_id(
+        self, db: Session, external_message_id: str
+    ) -> Optional[IssueReport]:
+        """Retrieve an issue report by external channel message ID (e.g. Meta wamid)."""
+        return (
+            db.query(IssueReport)
+            .options(joinedload(IssueReport.assigned_staff))
+            .filter(IssueReport.external_message_id == external_message_id)
             .first()
         )
 
@@ -150,6 +161,8 @@ class ReportRepository:
         description: str,
         photo_key: Optional[str] = None,
         photo_content_type: Optional[str] = None,
+        source: str = ReportSource.WEB.value,
+        external_message_id: Optional[str] = None,
     ) -> IssueReport:
         """Add a new issue report record."""
         new_report = IssueReport(
@@ -158,6 +171,8 @@ class ReportRepository:
             status=ReportStatus.REPORTED_UNAVAILABLE.value,
             photo_key=photo_key,
             photo_content_type=photo_content_type,
+            source=source,
+            external_message_id=external_message_id,
         )
         db.add(new_report)
         db.commit()

@@ -54,10 +54,13 @@ class StaffAccountAdminView(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+MIN_STAFF_ACCESS_KEY_LENGTH = 12
+
+
 class StaffAccountCreate(BaseModel):
     identifier: str = Field(..., min_length=2, max_length=100)
     display_name: str = Field(..., min_length=2, max_length=100)
-    access_key: str = Field(..., min_length=6, max_length=256)
+    access_key: str = Field(..., min_length=MIN_STAFF_ACCESS_KEY_LENGTH, max_length=256)
     role: str = Field("technician", pattern="^(admin|technician)$")
 
     @field_validator("identifier")
@@ -67,4 +70,15 @@ class StaffAccountCreate(BaseModel):
         if not trimmed:
             raise ValueError("Identifier cannot be empty")
         return trimmed
+
+    @field_validator("access_key")
+    @classmethod
+    def validate_new_access_key(cls, v: str) -> str:
+        if not v or len(v.strip()) < MIN_STAFF_ACCESS_KEY_LENGTH:
+            raise ValueError(
+                f"Access key must be at least {MIN_STAFF_ACCESS_KEY_LENGTH} characters long"
+            )
+        if v != v.strip():
+            raise ValueError("Access key must not have leading or trailing whitespace")
+        return v
 

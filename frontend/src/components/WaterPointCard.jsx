@@ -1,9 +1,33 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { MapPin, Clock, Wrench, ThumbsUp, Check, Camera } from 'lucide-react';
+import { MapPin, Clock, Wrench, ThumbsUp, Check, Camera, MessageCircle } from 'lucide-react';
 import { formatRelativeTime, getReportAgeingTier } from '../utils/formatTime';
 import { formatWaterPointType, formatLocationPath } from '../lib/locationFilters';
-import { getCardStatusMeta } from '../utils/waterPointStatus';
+
+function getCardStatusMeta(serverStatus, activeReport, recentResolvedReport) {
+  if (serverStatus === 'reported_unavailable' || activeReport) {
+    return {
+      computedStatus: 'reported_unavailable',
+      statusLabel: 'Reported unavailable',
+      badgeStyle: 'bg-[#FBEDEB] text-[#991B1B] border-[#F2CBC6]',
+      dotColor: 'bg-[#C9574E]',
+    };
+  }
+  if (serverStatus === 'staff_confirmed_resolved' || recentResolvedReport) {
+    return {
+      computedStatus: 'staff_confirmed_resolved',
+      statusLabel: 'Staff-confirmed resolved',
+      badgeStyle: 'bg-[#E8F5EC] text-[#1E6B3E] border-[#C5E6CF]',
+      dotColor: 'bg-[#25834C]',
+    };
+  }
+  return {
+    computedStatus: 'no_recent_report',
+    statusLabel: 'Unknown / No Recent Report',
+    badgeStyle: 'bg-[#F8FAFC] text-[#475569] border-[#DFE6F0]',
+    dotColor: 'bg-[#8C9CB3]',
+  };
+}
 
 /**
  * Institutional WaterPointCard Component
@@ -96,6 +120,15 @@ export function WaterPointCard({
                     <span className="font-semibold text-[#991B1B] text-[11px] uppercase tracking-wider">
                       Reported Issue
                     </span>
+                    {activeReport.source === 'whatsapp' && (
+                      <span
+                        data-testid="whatsapp-source-badge"
+                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#E8F5EC] text-[#1E6B3E] border border-[#C5E6CF]"
+                      >
+                        <MessageCircle className="w-2.5 h-2.5" aria-hidden="true" />
+                        <span>via WhatsApp</span>
+                      </span>
+                    )}
                     {ageingTier && (
                       <span
                         className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold border ${ageingTier.bgClass}`}
@@ -181,10 +214,10 @@ export function WaterPointCard({
           </div>
         )}
 
-        {computedStatus === 'no_recent_report' && (
+        {(computedStatus === 'no_recent_report' || computedStatus === 'operational') && (
           <div className="bg-[#F8F9FC] border border-[#EDF1F7] rounded-[8px] p-2.5 mb-3.5 text-[11px] text-[#526075] flex items-center gap-1.5">
             <Clock className="w-3 h-3 text-[#68758A] shrink-0" aria-hidden="true" />
-            <span>No reports submitted recently. Standard schedule.</span>
+            <span>No recent report submitted. Status is not sensor-verified.</span>
           </div>
         )}
       </div>

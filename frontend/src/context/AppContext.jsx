@@ -254,7 +254,7 @@ export function AppProvider({ children }) {
           ? 'reported_unavailable'
           : resolvedReportsMap.has(wp.id)
           ? 'staff_confirmed_resolved'
-          : 'operational');
+          : 'no_recent_report');
 
       if (status === 'reported_unavailable') {
         reportedUnavailable += 1;

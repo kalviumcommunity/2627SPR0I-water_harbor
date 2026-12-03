@@ -15,7 +15,7 @@ def test_water_point_sql_computed_status(client: TestClient, db):
     for w in (wp1, wp2, wp3):
         db.refresh(w)
 
-    # wp1: No reports -> operational
+    # wp1: No reports -> no_recent_report (PRD: never "working" or "operational")
     # wp2: Unresolved report -> reported_unavailable
     rep2 = IssueReport(
         water_point_id=wp2.id,
@@ -37,7 +37,7 @@ def test_water_point_sql_computed_status(client: TestClient, db):
     assert res.status_code == 200
     items = {item["id"]: item for item in res.json()}
 
-    assert items[wp1.id]["current_status"] == "operational"
+    assert items[wp1.id]["current_status"] == "no_recent_report"
     assert items[wp1.id]["active_report_id"] is None
 
     assert items[wp2.id]["current_status"] == "reported_unavailable"

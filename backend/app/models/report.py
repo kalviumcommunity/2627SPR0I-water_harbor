@@ -27,6 +27,11 @@ class ReportStatus(str, enum.Enum):
     STAFF_CONFIRMED_RESOLVED = "staff_confirmed_resolved"
 
 
+class ReportSource(str, enum.Enum):
+    WEB = "web"
+    WHATSAPP = "whatsapp"
+
+
 class IssueReport(Base):
     __tablename__ = "issue_reports"
 
@@ -103,6 +108,19 @@ class IssueReport(Base):
         nullable=False,
     )
 
+    # Submission channel & external webhook deduplication (e.g. Meta WhatsApp wamid)
+    source: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default=ReportSource.WEB.value,
+        server_default=text("'web'"),
+        index=True,
+    )
+    external_message_id: Mapped[Optional[str]] = mapped_column(
+        String(128),
+        nullable=True,
+    )
+
     # Relationships
     water_point: Mapped["WaterPoint"] = relationship(
         "WaterPoint",
@@ -133,6 +151,14 @@ class IssueReport(Base):
         CheckConstraint(
             "status IN ('reported_unavailable', 'staff_confirmed_resolved')",
             name="ck_issue_reports_status",
+        ),
+        CheckConstraint(
+            "source IN ('web', 'whatsapp')",
+            name="ck_issue_reports_source",
+        ),
+        UniqueConstraint(
+            "external_message_id",
+            name="uq_issue_reports_external_message_id",
         ),
         Index(
             "uq_active_report_per_water_point",

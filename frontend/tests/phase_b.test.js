@@ -10,8 +10,7 @@ import {
   formatWaterPointType,
   formatLocationPath,
   filterWaterPointsStructured,
-  buildLocationBreadcrumb,
-  getFloorsForBlock,
+  getFloorFilterOptions,
 } from '../src/lib/locationFilters.js';
 import { getReportPhotoUrl } from '../src/lib/api.js';
 
@@ -168,4 +167,156 @@ test('Phase B UI components preserve security boundaries and have no demo creden
   assert.equal(reportPage.includes('type="file"'), true);
   assert.equal(reportPage.includes('Optional: only authenticated facilities staff can view submitted photos'), true);
   assert.equal(reportPage.includes('faces or personal information'), true);
+});
+
+test('PRD status rules, admin unclaim UI, and 12-char staff key policy are enforced', () => {
+  const card = fs.readFileSync(path.join(srcDir, 'components/WaterPointCard.jsx'), 'utf8');
+  assert.equal(card.includes('Unknown / No Recent Report'), true);
+  assert.equal(card.includes("statusLabel: 'Operational'"), false);
+  assert.equal(card.includes("statusLabel: 'Working'"), false);
+
+  const dirPage = fs.readFileSync(path.join(srcDir, 'pages/DirectoryPage.jsx'), 'utf8');
+  assert.equal(dirPage.includes('Find working hydration stations'), false);
+  assert.equal(dirPage.includes('Live availability status'), false);
+
+  const staffDash = fs.readFileSync(path.join(srcDir, 'pages/StaffDashboard.jsx'), 'utf8');
+  assert.equal(staffDash.includes('Admin Unclaim'), true);
+  assert.equal(staffDash.includes('real-time'), false);
+  assert.equal(staffDash.includes('All campus dispensers operational'), false);
+
+  const accountMgr = fs.readFileSync(
+    path.join(srcDir, 'components/staff/StaffAccountManager.jsx'),
+    'utf8'
+  );
+  assert.equal(accountMgr.includes('minLength={12}'), true);
+  assert.equal(accountMgr.includes('form.access_key.length < 12'), true);
+});
+
+test('floor filter deduplicates across blocks and composes with block, area, status, category, and search', () => {
+  // 6 blocks x 2 floors + 1 indoor area under Block 2 Floor 1 + 1 standalone facility
+  const campusLocations = [];
+  const waterPoints = [];
+  let locId = 1;
+  let wpId = 1;
+  const blockIds = {};
+  let block2Floor1Id = null;
+
+  for (let b = 1; b <= 6; b++) {
+    const bId = locId++;
+    blockIds[b] = bId;
+    campusLocations.push({ id: bId, parent_id: null, location_type: 'block', name: `Block ${b}`, is_active: true });
+
+    for (let f = 1; f <= 2; f++) {
+      const fId = locId++;
+      if (b === 2 && f === 1) block2Floor1Id = fId;
+      campusLocations.push({ id: fId, parent_id: bId, location_type: 'floor', name: `Floor ${f}`, is_active: true });
+      waterPoints.push({
+        id: wpId++,
+        name: `Block ${b} - Floor ${f}`,
+        location: `Block ${b}, Floor ${f}`,
+        building: `Block ${b}`,
+        type: 'dispenser',
+        campus_location_id: fId,
+        is_active: true,
+      });
+    }
+  }
+
+  // Indoor area nested under Block 2 -> Floor 1
+  const areaId = locId++;
+  campusLocations.push({ id: areaId, parent_id: block2Floor1Id, location_type: 'indoor_area', name: 'East Corridor', is_active: true });
+  const areaWpId = wpId++;
+  waterPoints.push({
+    id: areaWpId,
+    name: 'Block 2 East Corridor Cooler',
+    location: 'East Corridor',
+    building: 'Block 2',
+    type: 'water_cooler',
+    campus_location_id: areaId,
+    is_active: true,
+  });
+
+  // Standalone facility (no floor)
+  const canteenId = locId;
+  campusLocations.push({ id: canteenId, parent_id: null, location_type: 'facility', name: 'Canteen', is_active: true });
+  waterPoints.push({
+    id: wpId,
+    name: 'Canteen',
+    location: 'Canteen',
+    building: 'Canteen',
+    type: 'dispenser',
+    campus_location_id: canteenId,
+    is_active: true,
+  });
+
+  // 1. Without a block selected, floor options contain ONLY 2 unique entries: Floor 1 and Floor 2
+  const allFloorOptions = getFloorFilterOptions(campusLocations, 'ALL');
+  assert.deepEqual(
+    allFloorOptions.map((o) => o.label),
+    ['Floor 1', 'Floor 2']
+  );
+  assert.equal(allFloorOptions[0].locationIds.length, 6);
+  assert.equal(allFloorOptions[1].locationIds.length, 6);
+
+  // 2. Selecting Floor 1 with no block selected returns Floor 1 water points across ALL 6 blocks (plus its nested area)
+  const floor1AcrossBlocks = filterWaterPointsStructured({
+    waterPoints,
+    campusLocations,
+    selectedFloorId: 'floor 1',
+  });
+  assert.equal(floor1AcrossBlocks.length, 7); // 6 blocks Floor 1 + Block 2 Floor 1 East Corridor
+  assert.equal(floor1AcrossBlocks.some((wp) => wp.name === 'Canteen'), false);
+  assert.equal(floor1AcrossBlocks.some((wp) => wp.name.includes('Floor 2')), false);
+
+  // 3. When a specific block is selected, floor options contain ONLY that block's floors
+  const block2FloorOptions = getFloorFilterOptions(campusLocations, String(blockIds[2]));
+  assert.deepEqual(
+    block2FloorOptions.map((o) => o.label),
+    ['Floor 1', 'Floor 2']
+  );
+  assert.deepEqual(block2FloorOptions[0].locationIds, [block2Floor1Id]);
+
+  // Filtering by Block 2 + Floor 1 shows ONLY Block 2 Floor 1 stations (including nested area)
+  const block2Floor1 = filterWaterPointsStructured({
+    waterPoints,
+    campusLocations,
+    selectedBlockId: String(blockIds[2]),
+    selectedFloorId: 'floor 1',
+  });
+  assert.deepEqual(
+    block2Floor1.map((wp) => wp.name),
+    ['Block 2 - Floor 1', 'Block 2 East Corridor Cooler']
+  );
+
+  // 4. Combining Block + Floor + Area narrows to the exact area station
+  const block2Floor1Area = filterWaterPointsStructured({
+    waterPoints,
+    campusLocations,
+    selectedBlockId: String(blockIds[2]),
+    selectedFloorId: 'floor 1',
+    selectedAreaId: String(areaId),
+  });
+  assert.deepEqual(block2Floor1Area.map((wp) => wp.id), [areaWpId]);
+
+  // Combining Floor + Category + Search preserves existing filter behavior
+  const floor1Cooler = filterWaterPointsStructured({
+    waterPoints,
+    campusLocations,
+    selectedFloorId: 'floor 1',
+    selectedType: 'water_cooler',
+    searchQuery: 'corridor',
+  });
+  assert.deepEqual(floor1Cooler.map((wp) => wp.id), [areaWpId]);
+
+  // 5. Clearing all filters restores the full directory (14 active stations)
+  const cleared = filterWaterPointsStructured({
+    waterPoints,
+    campusLocations,
+    selectedBlockId: 'ALL',
+    selectedFloorId: 'ALL',
+    selectedAreaId: 'ALL',
+    selectedType: 'ALL',
+    searchQuery: '',
+  });
+  assert.equal(cleared.length, waterPoints.length);
 });

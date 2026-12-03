@@ -240,15 +240,81 @@ Where:
 
 ---
 
-## 5. Faculty-Approved Host
+## 5. Optional WhatsApp Reporting Integration (Meta WhatsApp Cloud API)
 
-Pending confirmation from the faculty.
+Students can report unavailable water points via WhatsApp without creating an account. The integration is **disabled by default** (`WHATSAPP_ENABLED=false`) and does not affect local development or tests until credentials are configured.
 
-The host will be updated to one of the approved options:
-- Render free tier
-- Oracle Cloud free tier
-- Campus VM
+### Student Message Workflow
 
-## 6. Payment Declaration
+1. Student sends a WhatsApp text message in the format:
+   ```text
+   <Campus Location> - <Issue description>
+   ```
+   (Delimiters `-`, `:`, `|`, or a newline are also supported.)
+2. The backend verifies Meta's `X-Hub-Signature-256` HMAC-SHA256 signature on `POST /api/webhooks/whatsapp`.
+3. The location is matched strictly against active campus water points. If the location is missing, unknown, or matches multiple stations ambiguously, the system **never guesses** and replies asking the student to clarify.
+4. Valid reports are created through the same `report_service` and stored in PostgreSQL (`issue_reports`) with `source="whatsapp"` so they appear immediately on the public board and staff dashboard alongside website reports (`source="web"`).
+5. Webhook retries are deduplicated by a database unique constraint on Meta's message ID (`external_message_id`).
+6. The backend replies via the Meta Graph API with the report reference (`Report #<id>`). Raw student phone numbers are **never persisted** and private message contents are **never logged**.
 
-No payment card or paid plan was used for this setup. All components run on free-tier, open-source containerized infrastructure.
+### Required Environment Variables
+
+Configure these separately for the **Backend** and **Frontend** services in your `.env` or Render Dashboard:
+
+#### Backend Service (`water-harbor-backend`)
+
+| Variable | Description |
+|---|---|
+| `DATABASE_URL` | PostgreSQL connection string (wired automatically from `water-harbor-db` in `render.yaml`) |
+| `CORS_ORIGINS` | JSON array of allowed frontend origins using the actual Render frontend URL, e.g. `["https://<your-frontend-service>.onrender.com"]` |
+| `WHATSAPP_ENABLED` | Set to `true` to enable webhook endpoints (default: `false`) |
+| `WHATSAPP_VERIFY_TOKEN` | Secret string you choose and paste into Meta App Dashboard → WhatsApp → Configuration |
+| `WHATSAPP_APP_SECRET` | Meta App Secret (used to verify `X-Hub-Signature-256` on incoming POST webhooks) |
+| `WHATSAPP_ACCESS_TOKEN` | Permanent System User access token with `whatsapp_business_messaging` permission (never use a 24-hour temporary dev token in production) |
+| `WHATSAPP_PHONE_NUMBER_ID` | Phone Number ID from Meta Developer Portal → WhatsApp → API Setup |
+| `WHATSAPP_API_VERSION` | Meta Graph API version (default: `v27.0`) |
+
+#### Frontend Static Site (`water-harbor-frontend`)
+
+| Variable | Description |
+|---|---|
+| `VITE_API_URL` | Build-time backend HTTPS base URL (no trailing slash), e.g. `https://<your-backend-service>.onrender.com` |
+| `VITE_WHATSAPP_REPORT_NUMBER` | Build-time E.164 WhatsApp Business phone number (e.g. `91XXXXXXXXXX`) used to render the scannable QR code and direct mobile chat link on the student dashboard. Leave blank if unconfigured; never embed a Meta sandbox test number in production. |
+| `VITE_WHATSAPP_DEFAULT_MESSAGE` | Optional prefilled message template (default: `Block 1 Floor 1 - No water`) |
+
+### Meta Developer Portal & Production Readiness
+
+1. Expose your public **HTTPS** backend URL (or same-origin Nginx URL with TLS) so Meta can reach `https://<your-backend-domain>/api/webhooks/whatsapp`. Plain HTTP and `localhost` are rejected by Meta.
+2. In **Meta Developer Portal → App → WhatsApp → Configuration**:
+   - **Callback URL:** `https://<your-backend-domain>/api/webhooks/whatsapp`
+   - **Verify Token:** exact value of `WHATSAPP_VERIFY_TOKEN`
+   - Click **Verify and Save** (triggers `GET /api/webhooks/whatsapp`).
+3. Subscribe to the **`messages`** webhook field.
+4. For production rollout, attach a verified campus WhatsApp Business phone number (do **not** present Meta's sandbox test number to students), generate a permanent System User access token, and set `VITE_WHATSAPP_REPORT_NUMBER` before building/deploying the frontend.
+
+---
+
+## 6. Production Deployment (Render Blueprint)
+
+The repository includes a production-ready `render.yaml` Blueprint that provisions:
+- **Persistent PostgreSQL 17 (`water-harbor-db`, plan `basic-256mb`)** — does not expire after 30 days.
+- **Always-on FastAPI Backend (`water-harbor-backend`, plan `starter`)** — runs `alembic upgrade head` automatically via `preDeployCommand` before each release and exposes `/ready`.
+- **Static React Frontend (`water-harbor-frontend`)** — builds `frontend/dist` with SPA routing.
+
+After connecting the Blueprint and setting the `sync: false` environment variables above:
+1. Verify `GET https://<your-backend-service>.onrender.com/ready` returns `200 OK`.
+2. Provision production campus locations and water points via Render Shell (or locally against the production `DATABASE_URL`):
+   ```bash
+   python -m app.cli.init_campus_inventory --file /path/to/campus_inventory.json --dry-run
+   python -m app.cli.init_campus_inventory --file /path/to/campus_inventory.json
+   ```
+3. Provision fresh staff accounts with newly generated access keys (never reuse any previously exposed or test keys):
+   ```bash
+   python -m app.cli.provision_staff --identifier <staff-id> --display-name "<Full Name>" --role admin
+   ```
+4. Trigger a frontend rebuild in Render after setting `VITE_API_URL` and `VITE_WHATSAPP_REPORT_NUMBER` so Vite embeds the live values into the static bundle.
+
+
+
+
+

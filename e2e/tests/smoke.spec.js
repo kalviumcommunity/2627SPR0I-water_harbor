@@ -13,6 +13,10 @@ test.describe('Water Harbor Smoke Suite', () => {
     const cards = page.locator('[data-testid="water-point-card"], .water-point-card, article');
     await expect(cards.first()).toBeVisible({ timeout: 10000 });
 
+    // Verify WhatsApp reporting section renders on student dashboard
+    const whatsappSection = page.locator('[data-testid="whatsapp-report-section"]');
+    await expect(whatsappSection).toBeVisible();
+
     // Verify search input filters results
     const searchInput = page.locator('input[type="text"], input[placeholder*="search" i]');
     if (await searchInput.isVisible()) {

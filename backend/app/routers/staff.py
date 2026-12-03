@@ -14,13 +14,16 @@ from app.core.security import (
     decode_staff_session_token,
     get_current_staff_session,
     hash_access_key,
+    is_access_key_in_use,
     require_admin_staff,
+    require_admin_staff_read,
     require_staff_session,
     require_staff_session_with_csrf,
     revoke_staff_session,
     set_staff_session_cookies,
 )
 from app.db.session import get_db
+from app.models.report import IssueReport, ReportStatus
 from app.models.staff_account import StaffAccount
 from app.schemas.report import StaffIssueReportResponse
 from app.schemas.staff import (
@@ -163,7 +166,7 @@ def list_staff_reports(
 
 @router.get("/accounts", response_model=List[StaffAccountAdminView])
 def list_staff_accounts(
-    _admin: StaffAccount = Depends(require_admin_staff),
+    _admin: StaffAccount = Depends(require_admin_staff_read),
     db: Session = Depends(get_db),
 ):
     """List all staff accounts with role and status details (Admin-only, BL-5.6)."""
@@ -186,6 +189,12 @@ def create_staff_account(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"Staff account with identifier '{account_in.identifier}' already exists.",
+        )
+
+    if is_access_key_in_use(db, account_in.access_key):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Access key is already in use by another staff account.",
         )
 
     new_account = StaffAccount(
@@ -220,6 +229,24 @@ def toggle_staff_account_active(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Staff account not found.",
         )
+
+    if target.is_active:
+        open_count = (
+            db.query(IssueReport)
+            .filter(
+                IssueReport.assigned_staff_id == target.id,
+                IssueReport.status == ReportStatus.REPORTED_UNAVAILABLE.value,
+            )
+            .count()
+        )
+        if open_count > 0:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    f"Cannot deactivate '{target.display_name}': {open_count} unresolved issue(s) "
+                    f"are still assigned to this account. Unclaim or reassign them first."
+                ),
+            )
 
     target.is_active = not target.is_active
     if not target.is_active:
