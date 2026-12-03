@@ -1,9 +1,10 @@
 import { useState, useMemo, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, Filter, RotateCcw, X, ArrowDown, Wrench, Droplets, AlertCircle } from 'lucide-react';
+import { Search, Filter, RotateCcw, X, Wrench, Droplets, AlertCircle } from 'lucide-react';
 import { useApp } from '../context/useApp';
 import WaterPointCard from '../components/WaterPointCard';
 import StatusTile from '../components/StatusTile';
+import HeroBanner from '../components/dashboard/HeroBanner';
 import { STAFF_REFRESH_INTERVAL_MS, startDashboardPolling } from '../lib/reliability';
 import {
   WATER_POINT_TYPE_OPTIONS,
@@ -119,67 +120,15 @@ export function DirectoryPage() {
     setSearchQuery('');
   };
 
-  const scrollToDiscovery = () => {
-    document.getElementById('discovery-section')?.scrollIntoView({ behavior: 'smooth' });
-  };
-
   return (
-    <div className="space-y-8 sm:space-y-10 pb-16">
-      {/* ── 1. Hero Section ─────────────────────────────────────────────── */}
-      <section className="relative wh-hero-gradient text-white pt-14 pb-16 px-4 sm:px-6 lg:px-8 border-b border-[#0B1736]">
-        <div className="max-w-4xl mx-auto text-center space-y-4">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-white/10 border border-white/15 rounded-full text-xs font-medium text-[#D6A63C]">
-            <Droplets className="w-3.5 h-3.5" />
-            <span>Campus Water Point Management</span>
-          </div>
+    <div className="pb-14 pt-4 sm:pt-5">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5 sm:space-y-6">
+        {/* ── 1. Hero Banner ─────────────────────────────────────────────── */}
+        <HeroBanner />
 
-          <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold font-heading text-white tracking-tight leading-tight">
-            Thirsty? Check before you trek.
-          </h1>
-
-          <p className="text-sm sm:text-base text-[#CBD5E1] max-w-xl mx-auto font-normal leading-relaxed">
-            Real status updates reported by students and confirmed by campus facilities. Find working hydration stations across campus.
-          </p>
-
-          <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={scrollToDiscovery}
-              className="wh-btn-primary px-4 py-2 text-xs sm:text-sm inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
-            >
-              <span>Find a Water Point</span>
-              <ArrowDown className="w-3.5 h-3.5" />
-            </button>
-
-            <Link
-              to="/report"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-medium text-white/90 hover:text-white bg-white/5 hover:bg-white/10 border border-white/15 rounded-lg transition-colors"
-            >
-              <Wrench className="w-3.5 h-3.5 text-[#D6A63C]" />
-              <span>Report an Issue</span>
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 sm:space-y-10">
-        {/* ── 2. Campus Overview / Statistics Section ───────────────────── */}
+        {/* ── 2. Campus Overview Stat Cards ──────────────────────────────── */}
         <section aria-label="Campus Overview Statistics">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-3">
-            <div>
-              <h2 className="text-base sm:text-lg font-bold font-heading text-[#102454]">
-                Campus Overview
-              </h2>
-              <p className="text-xs text-[#5A6B87]">
-                Live availability status across campus facilities
-              </p>
-            </div>
-            <div className="text-[11px] text-[#8C9CB3] font-medium hidden sm:block">
-              Click any metric to filter the directory
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div className="grid grid-cols-2 min-[1200px]:grid-cols-4 gap-3">
             <StatusTile
               id="filter-tile-all"
               label="Total Water Points"
@@ -199,15 +148,6 @@ export function DirectoryPage() {
               onClick={() => setActiveFilter('resolved')}
             />
             <StatusTile
-              id="filter-tile-reported"
-              label="Reported Unavailable"
-              count={stats.reportedUnavailable}
-              type="reported"
-              description="Student reports pending repair"
-              active={activeFilter === 'reported'}
-              onClick={() => setActiveFilter('reported')}
-            />
-            <StatusTile
               id="filter-tile-none"
               label="No Recent Report"
               count={stats.noRecentReport}
@@ -215,6 +155,15 @@ export function DirectoryPage() {
               description="Standard campus routine"
               active={activeFilter === 'none'}
               onClick={() => setActiveFilter('none')}
+            />
+            <StatusTile
+              id="filter-tile-reported"
+              label="Reported Unavailable"
+              count={stats.reportedUnavailable}
+              type="reported"
+              description="Student reports pending repair"
+              active={activeFilter === 'reported'}
+              onClick={() => setActiveFilter('reported')}
             />
           </div>
         </section>
