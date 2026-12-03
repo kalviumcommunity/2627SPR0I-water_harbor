@@ -5,6 +5,8 @@ import { useApp } from '../context/useApp';
 import WaterPointCard from '../components/WaterPointCard';
 import StatusTile from '../components/StatusTile';
 import HeroBanner from '../components/dashboard/HeroBanner';
+import BlockSection from '../components/dashboard/BlockSection';
+import { summarizeBlocks } from '../lib/blockSummary';
 import { STAFF_REFRESH_INTERVAL_MS, startDashboardPolling } from '../lib/reliability';
 import {
   WATER_POINT_TYPE_OPTIONS,
@@ -110,6 +112,36 @@ export function DirectoryPage() {
     selectedType !== 'ALL' ||
     Boolean(searchQuery.trim());
 
+  const blockSummary = useMemo(
+    () =>
+      summarizeBlocks({
+        campusLocations,
+        waterPoints: activeWaterPoints,
+        activeReportsMap,
+        resolvedReportsMap,
+      }),
+    [campusLocations, activeWaterPoints, activeReportsMap, resolvedReportsMap]
+  );
+
+  const handleSelectBlock = (block) => {
+    if (!block) return;
+    if (block.id === 'other') {
+      setSelectedBlockId('ALL');
+    } else {
+      setSelectedBlockId(String(block.id));
+    }
+    setSelectedFloorId('ALL');
+    setSelectedBuildingId('ALL');
+    setSelectedAreaId('ALL');
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    document
+      .getElementById('discovery-section')
+      ?.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth' });
+  };
+
   const resetAllFilters = () => {
     setActiveFilter('all');
     setSelectedBlockId('ALL');
@@ -167,6 +199,14 @@ export function DirectoryPage() {
             />
           </div>
         </section>
+
+        {/* ── 2b. Water Points by Block ──────────────────────────────────── */}
+        <BlockSection
+          summary={blockSummary}
+          loading={loading}
+          selectedBlockId={selectedBlockId}
+          onSelectBlock={handleSelectBlock}
+        />
 
         {/* ── 3. Water Points Directory ──────────────────────────────────── */}
         <section id="discovery-section" aria-label="Water Points Directory" className="space-y-4">
