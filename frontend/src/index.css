@@ -114,6 +114,41 @@ h1, h2, h3, h4, h5, h6, .font-heading {
     0 10px 22px rgba(25, 45, 75, 0.07);
 }
 
+.wh-wp-card {
+  border: 1.5px solid #C9D4E5;
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow:
+    0 2px 5px rgba(25, 45, 75, 0.035),
+    0 5px 14px rgba(25, 45, 75, 0.045);
+  transition: border-color 200ms ease, box-shadow 200ms ease, transform 200ms ease;
+}
+
+.wh-wp-card[data-status="reported_unavailable"] {
+  border-color: #E3A8A3;
+}
+
+.wh-wp-card[data-status="staff_confirmed_resolved"] {
+  border-color: #A8D5B5;
+}
+
+.wh-wp-card[data-status="no_recent_report"] {
+  border-color: #E4CE98;
+}
+
+.wh-wp-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(196, 164, 92, 0.8);
+  box-shadow:
+    0 4px 10px rgba(25, 45, 75, 0.055),
+    0 10px 22px rgba(25, 45, 75, 0.07);
+}
+
+.wh-wp-card:focus-within {
+  outline: 2px solid #193C70;
+  outline-offset: 2px;
+}
+
 /* Hero Section Gradient: deep institutional navy */
 .wh-hero-gradient {
   background: linear-gradient(135deg, #0c2243 0%, #142d55 52%, #193c70 100%);
@@ -204,6 +239,7 @@ h1, h2, h3, h4, h5, h6, .font-heading {
   }
 
   .wh-card:hover,
+  .wh-wp-card:hover,
   .wh-btn-primary:hover,
   .wh-btn-navy:hover,
   .wh-btn-gold:hover,

@@ -410,9 +410,14 @@ export function WaterPointManager({
             return (
               <div
                 key={wp.id}
-                className={`p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                  wp.is_active === false ? 'bg-[#F8FAFC] opacity-75' : ''
-                }`}
+                className={`wh-wp-card p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${wp.is_active === false ? 'bg-[#F8FAFC] opacity-75' : ''}`}
+                data-status={
+                  wp.current_status === 'reported_unavailable'
+                    ? 'reported_unavailable'
+                    : wp.current_status === 'staff_confirmed_resolved'
+                      ? 'staff_confirmed_resolved'
+                      : 'no_recent_report'
+                }
               >
                 <div className="space-y-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
