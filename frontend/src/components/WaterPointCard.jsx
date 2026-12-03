@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { MapPin, Clock, Wrench, ThumbsUp, Check, Camera } from 'lucide-react';
+import { MapPin, Clock, Wrench, ThumbsUp, Check, Camera, MessageCircle } from 'lucide-react';
 import { formatRelativeTime, getReportAgeingTier } from '../utils/formatTime';
 import { formatWaterPointType, formatLocationPath } from '../lib/locationFilters';
 
@@ -119,6 +119,15 @@ export function WaterPointCard({
                     <span className="font-semibold text-[#991B1B] text-[11px] uppercase tracking-wider">
                       Reported Issue
                     </span>
+                    {activeReport.source === 'whatsapp' && (
+                      <span
+                        data-testid="whatsapp-source-badge"
+                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#E8F5EC] text-[#1E6B3E] border border-[#C5E6CF]"
+                      >
+                        <MessageCircle className="w-2.5 h-2.5" aria-hidden="true" />
+                        <span>via WhatsApp</span>
+                      </span>
+                    )}
                     {ageingTier && (
                       <span
                         className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold border ${ageingTier.bgClass}`}

@@ -511,3 +511,106 @@ def test_whatsapp_block_floor_natural_messages_and_directory_visibility(
     assert res_f2.status_code == 200
     assert res_f2.json()["created"] == 1
     assert db.query(IssueReport).filter(IssueReport.water_point_id == wp_f2.id).count() == 1
+
+
+def test_whatsapp_delivery_statuses_malformed_payloads_and_outbound_failure(
+    client: TestClient,
+    db: Session,
+    whatsapp_enabled: FakeWhatsAppClient,
+):
+    """
+    Verify resilience for:
+    - Meta delivery status callbacks (no messages array) -> 200, processed=0
+    - Malformed JSON / non-object JSON with valid signature -> 400
+    - Outbound Meta API failure -> report still persists in DB and returns 200
+    """
+    # 1. Delivery status event (no messages)
+    status_payload = {
+        "object": "whatsapp_business_account",
+        "entry": [
+            {
+                "id": "WABA_ID",
+                "changes": [
+                    {
+                        "field": "messages",
+                        "value": {
+                            "messaging_product": "whatsapp",
+                            "statuses": [
+                                {
+                                    "id": "wamid.status.1",
+                                    "status": "delivered",
+                                    "timestamp": "1733140100",
+                                }
+                            ],
+                        },
+                    }
+                ],
+            }
+        ],
+    }
+    raw_status = json.dumps(status_payload).encode("utf-8")
+    res_status = client.post(
+        "/api/webhooks/whatsapp",
+        content=raw_status,
+        headers={
+            "Content-Type": "application/json",
+            "X-Hub-Signature-256": _sign_payload(raw_status),
+        },
+    )
+    assert res_status.status_code == 200
+    assert res_status.json()["processed"] == 0
+    assert len(whatsapp_enabled.sent_messages) == 0
+
+    # 2. Malformed JSON -> 400
+    bad_json = b"{not-valid-json"
+    res_bad_json = client.post(
+        "/api/webhooks/whatsapp",
+        content=bad_json,
+        headers={
+            "Content-Type": "application/json",
+            "X-Hub-Signature-256": _sign_payload(bad_json),
+        },
+    )
+    assert res_bad_json.status_code == 400
+
+    # 3. Non-object JSON array -> 400
+    arr_json = b"[1, 2, 3]"
+    res_arr = client.post(
+        "/api/webhooks/whatsapp",
+        content=arr_json,
+        headers={
+            "Content-Type": "application/json",
+            "X-Hub-Signature-256": _sign_payload(arr_json),
+        },
+    )
+    assert res_arr.status_code == 400
+
+    # 4. Outbound Meta Graph API failure does not roll back persisted report
+    wp = WaterPoint(
+        name="Library Ground Floor",
+        location="Main Reading Hall",
+        building="Library",
+        is_active=True,
+    )
+    db.add(wp)
+    db.commit()
+    db.refresh(wp)
+
+    class FailingWhatsAppClient:
+        def send_text_message(self, recipient_wa_id: str, body: str) -> bool:
+            return False
+
+    app.dependency_overrides[get_whatsapp_client] = lambda: FailingWhatsAppClient()
+    payload = _build_text_webhook_payload("wamid.fail.reply.1", "Library Ground Floor - No water")
+    raw = json.dumps(payload).encode("utf-8")
+    res_fail = client.post(
+        "/api/webhooks/whatsapp",
+        content=raw,
+        headers={
+            "Content-Type": "application/json",
+            "X-Hub-Signature-256": _sign_payload(raw),
+        },
+    )
+    assert res_fail.status_code == 200
+    assert res_fail.json()["created"] == 1
+    assert db.query(IssueReport).filter(IssueReport.water_point_id == wp.id).count() == 1

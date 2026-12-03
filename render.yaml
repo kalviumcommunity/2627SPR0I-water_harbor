@@ -1,0 +1,79 @@
+# Render Blueprint for Water Harbour — Campus WaterPoint Board
+# Connect this repository in Render Dashboard -> Blueprints to provision:
+#   1. Managed PostgreSQL database
+#   2. FastAPI backend (HTTPS, /ready health check, automatic Alembic migrations)
+#   3. Static React frontend (SPA rewrite, build-time API & WhatsApp QR config)
+#
+# All secrets and external Meta WhatsApp credentials use `sync: false` and must
+# be entered in the Render Dashboard; never commit credentials to Git.
+
+databases:
+  - name: water-harbor-db
+    databaseName: waterpoint_db
+    user: waterharbor
+    plan: free
+
+services:
+  - type: web
+    name: water-harbor-backend
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: free
+    healthCheckPath: /ready
+    preDeployCommand: alembic upgrade head
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: water-harbor-db
+          property: connectionString
+      - key: SESSION_SECRET_KEY
+        generateValue: true
+      - key: PARTICIPANT_HASH_SECRET
+        generateValue: true
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+      - key: SESSION_COOKIE_SAMESITE
+        value: none
+      - key: TRUSTED_PROXY_COUNT
+        value: "1"
+      - key: SAME_ORIGIN_DEPLOYMENT
+        value: "false"
+      - key: CORS_ORIGINS
+        sync: false
+      - key: PHOTO_UPLOADS_ENABLED
+        value: "false"
+      - key: STORAGE_BACKEND
+        value: s3
+      - key: WHATSAPP_ENABLED
+        value: "false"
+      - key: WHATSAPP_VERIFY_TOKEN
+        sync: false
+      - key: WHATSAPP_APP_SECRET
+        sync: false
+      - key: WHATSAPP_ACCESS_TOKEN
+        sync: false
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        sync: false
+      - key: WHATSAPP_API_VERSION
+        value: v21.0
+
+  - type: web
+    name: water-harbor-frontend
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_URL
+        sync: false
+      - key: VITE_WHATSAPP_REPORT_NUMBER
+        sync: false
+      - key: VITE_WHATSAPP_DEFAULT_MESSAGE
+        value: Block 1 Floor 1 - No water
