@@ -6,12 +6,17 @@ normal production deployments) and from ``e2e/seed.py`` (which is test-only).
 
 Behavior:
 - Runs only when ``ENABLE_PRESENTATION_DEMO_SEED=true`` (or ``--force`` CLI flag).
-- Idempotently creates 3 campus locations (Main Block, Library Block, Food Court),
-  their floors, 7 clearly labeled ``[Demo]`` water points, and 5 sample ``[Demo]``
-  issue reports spanning unresolved (unassigned + claimed) and resolved statuses.
-- Optionally provisions one clearly labeled presentation demo staff account using
-  Argon2id hashing when ``DEMO_STAFF_ACCESS_KEY`` is configured (>= 12 chars).
-- Never deletes, truncates, or overwrites existing database records.
+- Safely removes ONLY obsolete demo records created by an earlier presentation
+  seeder revision (never touches real or user-created records).
+- Idempotently creates the exact campus structure:
+    * 6 blocks (Block 1 .. Block 6), each with Floor 1 and Floor 2
+    * 6 standalone campus facilities (Canteen, Library, Sports Ground,
+      Auditorium, Administration Office, Devdan Hall)
+    * 18 clearly labeled ``[Demo]`` water points (12 block/floor + 6 facility)
+    * 5 sample ``[Demo]`` issue reports spanning unresolved and resolved states
+- Optionally provisions one clearly labeled presentation demo admin account
+  (default identifier: ``demo.admin``) using Argon2id hashing when
+  ``DEMO_STAFF_ACCESS_KEY`` is configured (>= 12 chars).
 - Never logs or persists plaintext credentials.
 
 Usage (from ``backend/``):
@@ -30,128 +35,139 @@ from sqlalchemy.orm import Session
 from app.cli.init_campus_inventory import initialize_campus_inventory
 from app.cli.provision_staff import MIN_KEY_LENGTH, provision_staff_account
 from app.db.session import SessionLocal
+from app.models.campus_location import CampusLocation
 from app.models.issue_event import IssueEvent
-from app.models.report import IssueReport, ReportSource, ReportStatus
+from app.models.report import IssueReport, ReportConfirmation, ReportSource, ReportStatus
 from app.models.staff_account import StaffAccount
 from app.models.water_point import WaterPoint
 
-DEMO_INVENTORY_MANIFEST: Dict[str, Any] = {
-    "campus_locations": [
-        {
-            "name": "Main Block",
-            "location_type": "block",
-            "description": "[Demo] Central academic building",
-            "floors": [
-                {"name": "Ground Floor", "description": "[Demo] Main Block Ground Floor"},
-                {"name": "First Floor", "description": "[Demo] Main Block First Floor"},
-                {"name": "Second Floor", "description": "[Demo] Main Block Second Floor"},
-            ],
-        },
-        {
-            "name": "Library Block",
-            "location_type": "block",
-            "description": "[Demo] Central campus library",
-            "floors": [
-                {"name": "Ground Floor", "description": "[Demo] Library Block Ground Floor"},
-                {"name": "First Floor", "description": "[Demo] Library Block First Floor"},
-            ],
-        },
-        {
-            "name": "Food Court",
-            "location_type": "block",
-            "description": "[Demo] Student dining and refreshment hub",
-            "floors": [
-                {"name": "Ground Floor", "description": "[Demo] Food Court Ground Floor"},
-                {"name": "First Floor", "description": "[Demo] Food Court Mezzanine Level"},
-            ],
-        },
-    ],
-    "water_points": [
-        {
-            "name": "Main Block Ground Cooler [Demo]",
-            "location": "Near Main Lobby & Reception Desk",
-            "type": "water_cooler",
-            "location_path": ["Main Block", "Ground Floor"],
-        },
-        {
-            "name": "Main Block 1F Bottle Filler [Demo]",
-            "location": "East Wing Corridor, Outside Seminar Hall 104",
-            "type": "bottle_filler",
-            "location_path": ["Main Block", "First Floor"],
-        },
-        {
-            "name": "Main Block 2F Purifier [Demo]",
-            "location": "North Stairwell Landing, Near Lab 202",
-            "type": "purifier",
-            "location_path": ["Main Block", "Second Floor"],
-        },
-        {
-            "name": "Library Ground Dispenser [Demo]",
-            "location": "Reading Room Entrance, Left Alcove",
-            "type": "dispenser",
-            "location_path": ["Library Block", "Ground Floor"],
-        },
-        {
-            "name": "Library 1F Bottle Filler [Demo]",
-            "location": "Quiet Study Zone, Near Reference Stacks",
-            "type": "bottle_filler",
-            "location_path": ["Library Block", "First Floor"],
-        },
-        {
-            "name": "Food Court Central Cooler [Demo]",
-            "location": "Main Seating Hall, Beside Billing Counter",
-            "type": "water_cooler",
-            "location_path": ["Food Court", "Ground Floor"],
-        },
-        {
-            "name": "Food Court Mezzanine Fountain [Demo]",
-            "location": "Upper Dining Terrace, Near Elevator",
-            "type": "drinking_fountain",
-            "location_path": ["Food Court", "First Floor"],
-        },
-    ],
-}
+# Exact obsolete demo records from the earlier seed revision that should be
+# replaced safely without ever deleting real or user-created records.
+_LEGACY_DEMO_WATER_POINT_NAMES = (
+    "Main Block Ground Cooler [Demo]",
+    "Main Block 1F Bottle Filler [Demo]",
+    "Main Block 2F Purifier [Demo]",
+    "Library Ground Dispenser [Demo]",
+    "Library 1F Bottle Filler [Demo]",
+    "Food Court Central Cooler [Demo]",
+    "Food Court Mezzanine Fountain [Demo]",
+)
+_LEGACY_DEMO_BLOCK_NAMES = (
+    "Main Block",
+    "Library Block",
+    "Food Court",
+)
+
+CAMPUS_BLOCKS = (
+    "Block 1",
+    "Block 2",
+    "Block 3",
+    "Block 4",
+    "Block 5",
+    "Block 6",
+)
+BLOCK_FLOORS = ("Floor 1", "Floor 2")
+CAMPUS_FACILITIES = (
+    "Canteen",
+    "Library",
+    "Sports Ground",
+    "Auditorium",
+    "Administration Office",
+    "Devdan Hall",
+)
+
+
+def _build_demo_manifest() -> Dict[str, Any]:
+    campus_locations: List[Dict[str, Any]] = []
+    water_points: List[Dict[str, Any]] = []
+
+    for block_name in CAMPUS_BLOCKS:
+        campus_locations.append(
+            {
+                "name": block_name,
+                "location_type": "block",
+                "description": f"[Demo] {block_name}",
+                "floors": [
+                    {"name": floor_name, "description": f"[Demo] {block_name} {floor_name}"}
+                    for floor_name in BLOCK_FLOORS
+                ],
+            }
+        )
+        for floor_name in BLOCK_FLOORS:
+            water_points.append(
+                {
+                    "name": f"{block_name} - {floor_name} Water Point [Demo]",
+                    "location": f"{block_name}, {floor_name}",
+                    "type": "dispenser",
+                    "location_path": [block_name, floor_name],
+                }
+            )
+
+    for facility_name in CAMPUS_FACILITIES:
+        campus_locations.append(
+            {
+                "name": facility_name,
+                "location_type": "facility",
+                "description": f"[Demo] {facility_name}",
+            }
+        )
+        water_points.append(
+            {
+                "name": f"{facility_name} Water Point [Demo]",
+                "location": facility_name,
+                "type": "dispenser",
+                "location_path": [facility_name],
+            }
+        )
+
+    return {
+        "campus_locations": campus_locations,
+        "water_points": water_points,
+    }
+
+
+DEMO_INVENTORY_MANIFEST: Dict[str, Any] = _build_demo_manifest()
 
 DEMO_SAMPLE_REPORTS: List[Dict[str, Any]] = [
     {
-        "water_point_name": "Main Block Ground Cooler [Demo]",
-        "description": "[Demo] No water dispensing from the cold tap after morning rush.",
+        "water_point_name": "Block 1 - Floor 1 Water Point [Demo]",
+        "description": "[Demo] Water not dispensing from station.",
         "status": ReportStatus.REPORTED_UNAVAILABLE.value,
         "hours_ago": 3,
         "assign_to_demo_staff": False,
         "public_note": None,
     },
     {
-        "water_point_name": "Library Ground Dispenser [Demo]",
-        "description": "[Demo] Filter indicator blinking red and water flow is very slow.",
+        "water_point_name": "Block 3 - Floor 2 Water Point [Demo]",
+        "description": "[Demo] Low water pressure reported by students.",
         "status": ReportStatus.REPORTED_UNAVAILABLE.value,
         "hours_ago": 5,
-        "assign_to_demo_staff": True,
-        "public_note": "[Demo] Technician inspected cartridge; replacement filter scheduled.",
-    },
-    {
-        "water_point_name": "Food Court Central Cooler [Demo]",
-        "description": "[Demo] Water is dispensing warm and the drip tray is overflowing.",
-        "status": ReportStatus.REPORTED_UNAVAILABLE.value,
-        "hours_ago": 1,
         "assign_to_demo_staff": False,
         "public_note": None,
     },
     {
-        "water_point_name": "Main Block 1F Bottle Filler [Demo]",
-        "description": "[Demo] Sensor spout was unresponsive when filling bottles.",
+        "water_point_name": "Library Water Point [Demo]",
+        "description": "[Demo] Filter service light is blinking and flow is slow.",
+        "status": ReportStatus.REPORTED_UNAVAILABLE.value,
+        "hours_ago": 2,
+        "assign_to_demo_staff": True,
+        "public_note": "[Demo] Facilities team notified; filter inspection scheduled.",
+    },
+    {
+        "water_point_name": "Block 2 - Floor 1 Water Point [Demo]",
+        "description": "[Demo] Tap valve was leaking continuously.",
         "status": ReportStatus.STAFF_CONFIRMED_RESOLVED.value,
         "hours_ago": 18,
         "resolved_hours_ago": 12,
-        "resolution_notes": "[Demo] Replaced infrared sensor module and verified steady flow.",
+        "resolution_notes": "[Demo] Replaced valve seal and confirmed normal operation.",
     },
     {
-        "water_point_name": "Food Court Mezzanine Fountain [Demo]",
-        "description": "[Demo] Low pressure on drinking fountain nozzle.",
+        "water_point_name": "Canteen Water Point [Demo]",
+        "description": "[Demo] Water supply temporarily stopped during lunch rush.",
         "status": ReportStatus.STAFF_CONFIRMED_RESOLVED.value,
-        "hours_ago": 28,
-        "resolved_hours_ago": 20,
-        "resolution_notes": "[Demo] Cleaned inlet strainer valve and restored normal pressure.",
+        "hours_ago": 26,
+        "resolved_hours_ago": 19,
+        "resolution_notes": "[Demo] Restored inlet supply line and verified flow.",
     },
 ]
 
@@ -160,6 +176,100 @@ def _is_truthy(value: Optional[str]) -> bool:
     if value is None:
         return False
     return value.strip().lower() in ("1", "true", "yes", "on")
+
+
+def cleanup_legacy_demo_records(db: Session) -> Dict[str, int]:
+    """
+    Remove ONLY the exact legacy demo records from the earlier seed revision.
+    Never deletes real or user-created water points, reports, or locations.
+    """
+    removed_reports = 0
+    removed_water_points = 0
+    removed_locations = 0
+
+    legacy_wp_names_lower = {name.lower() for name in _LEGACY_DEMO_WATER_POINT_NAMES}
+    legacy_wps = (
+        db.query(WaterPoint)
+        .filter(func.lower(WaterPoint.name).in_(legacy_wp_names_lower))
+        .all()
+    )
+
+    for wp in legacy_wps:
+        reports = db.query(IssueReport).filter(IssueReport.water_point_id == wp.id).all()
+        # Safety check: if any non-demo report exists on this water point, preserve it.
+        if any(not (r.description or "").startswith("[Demo]") for r in reports):
+            continue
+
+        report_ids = [r.id for r in reports]
+        if report_ids:
+            db.query(ReportConfirmation).filter(
+                ReportConfirmation.report_id.in_(report_ids)
+            ).delete(synchronize_session=False)
+            db.query(IssueEvent).filter(IssueEvent.report_id.in_(report_ids)).delete(
+                synchronize_session=False
+            )
+            removed_reports += (
+                db.query(IssueReport)
+                .filter(IssueReport.id.in_(report_ids))
+                .delete(synchronize_session=False)
+            )
+
+        db.delete(wp)
+        removed_water_points += 1
+
+    db.flush()
+
+    legacy_block_names_lower = {name.lower() for name in _LEGACY_DEMO_BLOCK_NAMES}
+    legacy_blocks = (
+        db.query(CampusLocation)
+        .filter(
+            func.lower(CampusLocation.name).in_(legacy_block_names_lower),
+            CampusLocation.location_type == "block",
+            CampusLocation.description.like("[Demo]%"),
+        )
+        .all()
+    )
+
+    for block in legacy_blocks:
+        children = (
+            db.query(CampusLocation)
+            .filter(CampusLocation.parent_id == block.id)
+            .all()
+        )
+        can_delete_block = True
+        for child in children:
+            wp_count = (
+                db.query(WaterPoint)
+                .filter(WaterPoint.campus_location_id == child.id)
+                .count()
+            )
+            sub_count = (
+                db.query(CampusLocation)
+                .filter(CampusLocation.parent_id == child.id)
+                .count()
+            )
+            if wp_count == 0 and sub_count == 0 and (child.description or "").startswith("[Demo]"):
+                db.delete(child)
+                removed_locations += 1
+            else:
+                can_delete_block = False
+
+        db.flush()
+        block_wp_count = (
+            db.query(WaterPoint)
+            .filter(WaterPoint.campus_location_id == block.id)
+            .count()
+        )
+        if can_delete_block and block_wp_count == 0:
+            db.delete(block)
+            removed_locations += 1
+
+    db.commit()
+    return {
+        "removed_reports": removed_reports,
+        "removed_water_points": removed_water_points,
+        "removed_locations": removed_locations,
+    }
 
 
 def ensure_demo_staff_account(
@@ -190,7 +300,7 @@ def ensure_demo_staff_account(
     account = provision_staff_account(
         db,
         identifier=ident,
-        display_name=display_name.strip() or "Demo Facilities Staff",
+        display_name=display_name.strip() or "Demo Admin",
         plain_key=trimmed_key,
         role=role.strip().lower() or "admin",
         is_active=True,
@@ -201,16 +311,19 @@ def ensure_demo_staff_account(
 def seed_presentation_demo(
     db: Session,
     *,
-    staff_identifier: str = "demo-staff",
-    staff_display_name: str = "Demo Facilities Staff",
+    staff_identifier: str = "demo.admin",
+    staff_display_name: str = "Demo Admin",
     staff_role: str = "admin",
     staff_access_key: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Idempotently populate presentation demo locations, water points, sample
     issue reports, and (when ``staff_access_key`` is provided) one demo staff
-    account. Existing database records are never deleted or overwritten.
+    account. Only obsolete legacy demo records are replaced; real or
+    user-created records are never deleted or overwritten.
     """
+    cleanup_summary = cleanup_legacy_demo_records(db)
+
     inventory_summary = initialize_campus_inventory(
         db, DEMO_INVENTORY_MANIFEST, dry_run=False
     )
@@ -238,8 +351,6 @@ def seed_presentation_demo(
             skipped_reports.append(spec["water_point_name"])
             continue
 
-        # Idempotency: if a report with this exact demo description already exists
-        # for this water point (in any status), never re-insert it.
         existing_same_demo = (
             db.query(IssueReport)
             .filter(
@@ -252,8 +363,6 @@ def seed_presentation_demo(
             skipped_reports.append(spec["water_point_name"])
             continue
 
-        # Respect the partial unique index uq_active_report_per_water_point:
-        # if another active report already exists on this water point, skip.
         if spec["status"] == ReportStatus.REPORTED_UNAVAILABLE.value:
             existing_active = (
                 db.query(IssueReport)
@@ -328,6 +437,7 @@ def seed_presentation_demo(
     db.commit()
 
     return {
+        "cleanup": cleanup_summary,
         "inventory": inventory_summary,
         "staff_status": staff_summary["status"],
         "staff_identifier": demo_staff.identifier if demo_staff else None,
@@ -354,8 +464,8 @@ def main(argv: Optional[list] = None) -> int:
         )
         return 0
 
-    staff_identifier = os.getenv("DEMO_STAFF_IDENTIFIER", "demo-staff")
-    staff_display_name = os.getenv("DEMO_STAFF_DISPLAY_NAME", "Demo Facilities Staff")
+    staff_identifier = os.getenv("DEMO_STAFF_IDENTIFIER", "demo.admin")
+    staff_display_name = os.getenv("DEMO_STAFF_DISPLAY_NAME", "Demo Admin")
     staff_role = os.getenv("DEMO_STAFF_ROLE", "admin")
     staff_access_key = os.getenv("DEMO_STAFF_ACCESS_KEY")
 
@@ -369,8 +479,10 @@ def main(argv: Optional[list] = None) -> int:
             staff_access_key=staff_access_key,
         )
         inv = result["inventory"]
+        cln = result["cleanup"]
         print(
             "Presentation demo seed complete: "
+            f"cleaned_legacy(wp={cln['removed_water_points']}, loc={cln['removed_locations']}, rep={cln['removed_reports']}), "
             f"locations={len(inv['created_locations'])} created/{len(inv['skipped_locations'])} skipped, "
             f"water_points={len(inv['created_water_points'])} created/{len(inv['skipped_water_points'])} skipped, "
             f"reports={len(result['created_reports'])} created/{len(result['skipped_reports'])} skipped, "

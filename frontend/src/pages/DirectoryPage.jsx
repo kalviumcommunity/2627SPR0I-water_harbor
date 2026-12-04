@@ -13,6 +13,7 @@ import { STAFF_REFRESH_INTERVAL_MS, startDashboardPolling } from '../lib/reliabi
 import {
   WATER_POINT_TYPE_OPTIONS,
   filterWaterPointsStructured,
+  getDescendantLocationIds,
   getFloorFilterOptions,
 } from '../lib/locationFilters';
 
@@ -53,34 +54,152 @@ export function DirectoryPage() {
   }, [refreshData]);
 
   const blocks = useMemo(
-    () => campusLocations.filter((l) => l.location_type === 'block'),
+    () =>
+      campusLocations
+        .filter((l) => l.location_type === 'block')
+        .sort((a, b) =>
+          String(a.name || '').localeCompare(String(b.name || ''), undefined, {
+            numeric: true,
+            sensitivity: 'base',
+          })
+        ),
     [campusLocations]
   );
-  const floorOptions = useMemo(
-    () => getFloorFilterOptions(campusLocations, selectedBlockId),
+
+  const selectedBlockDescendants = useMemo(
+    () =>
+      selectedBlockId !== 'ALL'
+        ? getDescendantLocationIds(campusLocations, selectedBlockId)
+        : null,
     [campusLocations, selectedBlockId]
   );
+
+  const buildings = useMemo(
+    () =>
+      campusLocations
+        .filter((l) => {
+          if (l.location_type !== 'building' && l.location_type !== 'facility') {
+            return false;
+          }
+          if (selectedBlockDescendants && !selectedBlockDescendants.has(l.id)) {
+            return false;
+          }
+          return true;
+        })
+        .sort((a, b) =>
+          String(a.name || '').localeCompare(String(b.name || ''), undefined, {
+            numeric: true,
+            sensitivity: 'base',
+          })
+        ),
+    [campusLocations, selectedBlockDescendants]
+  );
+
+  const effectiveBuildingId =
+    selectedBuildingId !== 'ALL' &&
+    !buildings.some((b) => String(b.id) === String(selectedBuildingId))
+      ? 'ALL'
+      : selectedBuildingId;
+
+  const floorOptions = useMemo(
+    () => getFloorFilterOptions(campusLocations, selectedBlockId, effectiveBuildingId),
+    [campusLocations, selectedBlockId, effectiveBuildingId]
+  );
+
   const effectiveFloorId =
     selectedFloorId !== 'ALL' && !floorOptions.some((f) => f.value === selectedFloorId)
       ? 'ALL'
       : selectedFloorId;
-  const buildings = useMemo(
-    () =>
-      campusLocations.filter(
-        (l) => l.location_type === 'building' || l.location_type === 'facility'
-      ),
-    [campusLocations]
-  );
-  const areas = useMemo(
-    () =>
-      campusLocations.filter(
-        (l) => l.location_type === 'indoor_area' || l.location_type === 'outdoor_area'
-      ),
-    [campusLocations]
-  );
+
+  const areas = useMemo(() => {
+    const scopeRootId =
+      effectiveBuildingId !== 'ALL'
+        ? effectiveBuildingId
+        : selectedBlockId !== 'ALL'
+        ? selectedBlockId
+        : null;
+    const scopeDescendants = scopeRootId
+      ? getDescendantLocationIds(campusLocations, scopeRootId)
+      : null;
+
+    return campusLocations
+      .filter((l) => {
+        if (l.location_type !== 'indoor_area' && l.location_type !== 'outdoor_area') {
+          return false;
+        }
+        if (scopeDescendants && !scopeDescendants.has(l.id)) {
+          return false;
+        }
+        return true;
+      })
+      .sort((a, b) =>
+        String(a.name || '').localeCompare(String(b.name || ''), undefined, {
+          numeric: true,
+          sensitivity: 'base',
+        })
+      );
+  }, [campusLocations, selectedBlockId, effectiveBuildingId]);
+
+  const effectiveAreaId =
+    selectedAreaId !== 'ALL' &&
+    !areas.some((a) => String(a.id) === String(selectedAreaId))
+      ? 'ALL'
+      : selectedAreaId;
 
   const hasStructuredFilters =
     blocks.length > 0 || floorOptions.length > 0 || buildings.length > 0 || areas.length > 0;
+
+  // Water points matching location, type, and search filters (before status tab filter)
+  const scopedWaterPoints = useMemo(() => {
+    return filterWaterPointsStructured({
+      waterPoints: activeWaterPoints,
+      campusLocations,
+      activeReportsMap,
+      resolvedReportsMap,
+      activeFilter: 'all',
+      selectedBlockId,
+      selectedFloorId: effectiveFloorId,
+      selectedBuildingId: effectiveBuildingId,
+      selectedAreaId: effectiveAreaId,
+      selectedType,
+      selectedActiveState: 'active',
+      searchQuery,
+    });
+  }, [
+    activeWaterPoints,
+    campusLocations,
+    activeReportsMap,
+    resolvedReportsMap,
+    selectedBlockId,
+    effectiveFloorId,
+    effectiveBuildingId,
+    effectiveAreaId,
+    selectedType,
+    searchQuery,
+  ]);
+
+  const tabStats = useMemo(() => {
+    let reportedUnavailable = 0;
+    let staffConfirmedResolved = 0;
+    let noRecentReport = 0;
+
+    for (const wp of scopedWaterPoints) {
+      if (activeReportsMap.has(wp.id)) {
+        reportedUnavailable += 1;
+      } else if (resolvedReportsMap.has(wp.id)) {
+        staffConfirmedResolved += 1;
+      } else {
+        noRecentReport += 1;
+      }
+    }
+
+    return {
+      total: scopedWaterPoints.length,
+      reportedUnavailable,
+      staffConfirmedResolved,
+      noRecentReport,
+    };
+  }, [scopedWaterPoints, activeReportsMap, resolvedReportsMap]);
 
   const filteredWaterPoints = useMemo(() => {
     return filterWaterPointsStructured({
@@ -91,8 +210,8 @@ export function DirectoryPage() {
       activeFilter,
       selectedBlockId,
       selectedFloorId: effectiveFloorId,
-      selectedBuildingId,
-      selectedAreaId,
+      selectedBuildingId: effectiveBuildingId,
+      selectedAreaId: effectiveAreaId,
       selectedType,
       selectedActiveState: 'active',
       searchQuery,
@@ -105,8 +224,8 @@ export function DirectoryPage() {
     activeFilter,
     selectedBlockId,
     effectiveFloorId,
-    selectedBuildingId,
-    selectedAreaId,
+    effectiveBuildingId,
+    effectiveAreaId,
     selectedType,
     searchQuery,
   ]);
@@ -115,8 +234,8 @@ export function DirectoryPage() {
     activeFilter !== 'all' ||
     selectedBlockId !== 'ALL' ||
     effectiveFloorId !== 'ALL' ||
-    selectedBuildingId !== 'ALL' ||
-    selectedAreaId !== 'ALL' ||
+    effectiveBuildingId !== 'ALL' ||
+    effectiveAreaId !== 'ALL' ||
     selectedType !== 'ALL' ||
     Boolean(searchQuery.trim());
 
@@ -274,7 +393,7 @@ export function DirectoryPage() {
                     : 'text-[#526075] hover:text-[#142D55] hover:bg-[#F8F9FC]'
                 }`}
               >
-                All ({stats.total})
+                All ({tabStats.total})
               </button>
               <button
                 type="button"
@@ -285,7 +404,7 @@ export function DirectoryPage() {
                     : 'text-[#526075] hover:text-[#25834C] hover:bg-[#F8F9FC]'
                 }`}
               >
-                Resolved ({stats.staffConfirmedResolved})
+                Resolved ({tabStats.staffConfirmedResolved})
               </button>
               <button
                 type="button"
@@ -296,7 +415,7 @@ export function DirectoryPage() {
                     : 'text-[#526075] hover:text-[#9A6E0C] hover:bg-[#F8F9FC]'
                 }`}
               >
-                No Report ({stats.noRecentReport})
+                No Report ({tabStats.noRecentReport})
               </button>
               <button
                 type="button"
@@ -307,7 +426,7 @@ export function DirectoryPage() {
                     : 'text-[#526075] hover:text-[#C9574E] hover:bg-[#F8F9FC]'
                 }`}
               >
-                Reported ({stats.reportedUnavailable})
+                Reported ({tabStats.reportedUnavailable})
               </button>
             </div>
           </div>
@@ -348,7 +467,7 @@ export function DirectoryPage() {
                 onChange={(e) => setSelectedType(e.target.value)}
                 className="min-h-[40px] md:min-h-[38px] py-2 px-3 bg-[#F8F9FC] text-[#142D55] border border-[rgba(190,175,135,0.34)] rounded-[7px] text-xs font-medium focus:bg-white focus:border-[#193C70] focus:ring-1 focus:ring-[#193C70] cursor-pointer"
               >
-                <option value="ALL">All Categories</option>
+                <option value="ALL">All Types</option>
                 {WATER_POINT_TYPE_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
                     {opt.label}
@@ -377,7 +496,12 @@ export function DirectoryPage() {
                 <select
                   aria-label="Filter by block"
                   value={selectedBlockId}
-                  onChange={(e) => setSelectedBlockId(e.target.value)}
+                  onChange={(e) => {
+                    setSelectedBlockId(e.target.value);
+                    setSelectedBuildingId('ALL');
+                    setSelectedFloorId('ALL');
+                    setSelectedAreaId('ALL');
+                  }}
                   disabled={blocks.length === 0}
                   className="min-h-[40px] md:min-h-[36px] py-1.5 px-2.5 bg-[#F8F9FC] text-[#142D55] border border-[rgba(190,175,135,0.32)] rounded-[7px] text-xs font-medium focus:bg-white focus:border-[#193C70] cursor-pointer disabled:opacity-50"
                 >
@@ -391,8 +515,12 @@ export function DirectoryPage() {
 
                 <select
                   aria-label="Filter by building or facility"
-                  value={selectedBuildingId}
-                  onChange={(e) => setSelectedBuildingId(e.target.value)}
+                  value={effectiveBuildingId}
+                  onChange={(e) => {
+                    setSelectedBuildingId(e.target.value);
+                    setSelectedFloorId('ALL');
+                    setSelectedAreaId('ALL');
+                  }}
                   disabled={buildings.length === 0}
                   className="min-h-[40px] md:min-h-[36px] py-1.5 px-2.5 bg-[#F8F9FC] text-[#142D55] border border-[rgba(190,175,135,0.32)] rounded-[7px] text-xs font-medium focus:bg-white focus:border-[#193C70] cursor-pointer disabled:opacity-50"
                 >
@@ -421,7 +549,7 @@ export function DirectoryPage() {
 
                 <select
                   aria-label="Filter by area"
-                  value={selectedAreaId}
+                  value={effectiveAreaId}
                   onChange={(e) => setSelectedAreaId(e.target.value)}
                   disabled={areas.length === 0}
                   className="min-h-[40px] md:min-h-[36px] py-1.5 px-2.5 bg-[#F8F9FC] text-[#142D55] border border-[rgba(190,175,135,0.32)] rounded-[7px] text-xs font-medium focus:bg-white focus:border-[#193C70] cursor-pointer disabled:opacity-50"

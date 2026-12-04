@@ -1,41 +1,64 @@
 from sqlalchemy.orm import Session
 
-from app.cli.seed_presentation_demo import main as demo_seed_main
-from app.cli.seed_presentation_demo import seed_presentation_demo
+from app.cli.seed_presentation_demo import (
+    CAMPUS_BLOCKS,
+    CAMPUS_FACILITIES,
+    main as demo_seed_main,
+    seed_presentation_demo,
+)
 from app.core.security import authenticate_staff
 from app.models import CampusLocation, IssueReport, ReportStatus, StaffAccount, WaterPoint
 
 
-def test_seed_presentation_demo_creates_expected_demo_data_and_is_idempotent(db: Session):
-    """Seeding creates 3 blocks, floors, 7 demo water points, 5 reports, and 1 hashed demo staff account."""
+def test_seed_presentation_demo_creates_exact_campus_inventory_and_is_idempotent(db: Session):
+    """Seeding creates 6 blocks (x2 floors), 6 facilities, 18 demo water points, 5 reports, and demo.admin."""
     demo_key = "UnitTestDemoKey#2026"
 
     first = seed_presentation_demo(
         db,
-        staff_identifier="demo-staff",
-        staff_display_name="Demo Facilities Staff",
+        staff_identifier="demo.admin",
+        staff_display_name="Demo Admin",
         staff_role="admin",
         staff_access_key=demo_key,
     )
 
-    assert len(first["inventory"]["created_locations"]) == 10  # 3 blocks + 7 floors
-    assert len(first["inventory"]["created_water_points"]) == 7
+    # 6 blocks + 12 floors + 6 facilities = 24 locations
+    assert len(first["inventory"]["created_locations"]) == 24
+    assert len(first["inventory"]["created_water_points"]) == 18
     assert len(first["created_reports"]) == 5
     assert first["staff_status"] == "created"
-    assert first["staff_identifier"] == "demo-staff"
+    assert first["staff_identifier"] == "demo.admin"
 
-    # Verify the 3 required campus blocks exist
+    # Verify exact block names
     block_names = {
         loc.name
         for loc in db.query(CampusLocation)
         .filter(CampusLocation.location_type == "block")
         .all()
     }
-    assert block_names == {"Main Block", "Library Block", "Food Court"}
+    assert block_names == set(CAMPUS_BLOCKS)
 
-    # Verify all seeded water points are clearly labeled [Demo]
+    # Verify exact facility names
+    facility_names = {
+        loc.name
+        for loc in db.query(CampusLocation)
+        .filter(CampusLocation.location_type == "facility")
+        .all()
+    }
+    assert facility_names == set(CAMPUS_FACILITIES)
+
+    # Verify 12 floors (Floor 1 & Floor 2 under each block, none under facilities)
+    floors = (
+        db.query(CampusLocation)
+        .filter(CampusLocation.location_type == "floor")
+        .all()
+    )
+    assert len(floors) == 12
+    assert {f.name for f in floors} == {"Floor 1", "Floor 2"}
+
+    # Verify all 18 water points are clearly labeled [Demo]
     water_points = db.query(WaterPoint).all()
-    assert len(water_points) == 7
+    assert len(water_points) == 18
     assert all("[Demo]" in wp.name for wp in water_points)
 
     # Verify report status variety (3 unresolved, 2 resolved)
@@ -53,18 +76,18 @@ def test_seed_presentation_demo_creates_expected_demo_data_and_is_idempotent(db:
     assert len(resolved) == 2
 
     # Verify staff account is hashed with Argon2id (never plaintext) and authenticates
-    staff = db.query(StaffAccount).filter(StaffAccount.identifier == "demo-staff").first()
+    staff = db.query(StaffAccount).filter(StaffAccount.identifier == "demo.admin").first()
     assert staff is not None
     assert staff.access_key_hash.startswith("$argon2id$")
     assert demo_key not in staff.access_key_hash
-    authed = authenticate_staff(db, access_key=demo_key, identifier="demo-staff")
+    authed = authenticate_staff(db, access_key=demo_key, identifier="demo.admin")
     assert authed is not None and authed.id == staff.id
 
     # Second run must be completely idempotent (0 duplicates)
     second = seed_presentation_demo(
         db,
-        staff_identifier="demo-staff",
-        staff_display_name="Demo Facilities Staff",
+        staff_identifier="demo.admin",
+        staff_display_name="Demo Admin",
         staff_role="admin",
         staff_access_key=demo_key,
     )
@@ -72,29 +95,69 @@ def test_seed_presentation_demo_creates_expected_demo_data_and_is_idempotent(db:
     assert len(second["inventory"]["created_water_points"]) == 0
     assert len(second["created_reports"]) == 0
     assert second["staff_status"] == "skipped"
-    assert db.query(WaterPoint).count() == 7
+    assert db.query(WaterPoint).count() == 18
     assert db.query(IssueReport).count() == 5
     assert db.query(StaffAccount).count() == 1
 
 
-def test_seed_presentation_demo_preserves_existing_records_and_resolved_state(db: Session):
-    """Seeder never deletes existing records and never re-breaks a resolved demo report."""
-    existing_wp = WaterPoint(
-        name="Pre-Existing Campus Station",
-        location="South Wing Courtyard",
+def test_seed_presentation_demo_replaces_only_legacy_demo_and_preserves_user_records(db: Session):
+    """Seeder removes obsolete legacy demo records while preserving real/user-created records."""
+    # Pre-existing real user water point
+    real_wp = WaterPoint(
+        name="Real Campus Station",
+        location="South Courtyard",
         building="South Wing",
     )
-    db.add(existing_wp)
+    db.add(real_wp)
+
+    # Obsolete legacy demo block + floor + water point + demo report
+    legacy_block = CampusLocation(
+        name="Main Block",
+        location_type="block",
+        description="[Demo] Central academic building",
+    )
+    db.add(legacy_block)
+    db.flush()
+
+    legacy_floor = CampusLocation(
+        name="Ground Floor",
+        location_type="floor",
+        parent_id=legacy_block.id,
+        description="[Demo] Main Block Ground Floor",
+    )
+    db.add(legacy_floor)
+    db.flush()
+
+    legacy_wp = WaterPoint(
+        name="Main Block Ground Cooler [Demo]",
+        location="Near Main Lobby",
+        building="Main Block",
+        campus_location_id=legacy_floor.id,
+    )
+    db.add(legacy_wp)
+    db.flush()
+
+    legacy_rep = IssueReport(
+        water_point_id=legacy_wp.id,
+        description="[Demo] Old demo issue",
+        status=ReportStatus.REPORTED_UNAVAILABLE.value,
+    )
+    db.add(legacy_rep)
     db.commit()
 
-    seed_presentation_demo(db, staff_access_key=None)
+    result = seed_presentation_demo(db, staff_access_key=None)
 
-    # Existing record preserved alongside demo records
-    assert db.query(WaterPoint).filter(WaterPoint.name == "Pre-Existing Campus Station").count() == 1
-    assert db.query(WaterPoint).count() == 8
+    assert result["cleanup"]["removed_water_points"] == 1
+    assert result["cleanup"]["removed_locations"] == 2
+    assert result["cleanup"]["removed_reports"] == 1
+
+    # Real user record is preserved alongside the 18 new demo water points
+    assert db.query(WaterPoint).filter(WaterPoint.name == "Real Campus Station").count() == 1
+    assert db.query(WaterPoint).filter(WaterPoint.name == "Main Block Ground Cooler [Demo]").count() == 0
+    assert db.query(WaterPoint).count() == 19
     assert db.query(StaffAccount).count() == 0
 
-    # Resolve one demo report and re-run seeder: must not duplicate or reopen it
+    # Resolving a demo report and re-running seeder must not re-create or reopen it
     active_demo = (
         db.query(IssueReport)
         .filter(IssueReport.status == ReportStatus.REPORTED_UNAVAILABLE.value)

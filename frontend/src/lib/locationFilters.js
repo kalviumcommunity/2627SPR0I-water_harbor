@@ -102,16 +102,26 @@ export function getDescendantLocationIds(campusLocations, rootLocationId) {
  * - When a specific block is selected, includes only floor nodes belonging to
  *   that block's subtree.
  */
-export function getFloorFilterOptions(campusLocations = [], selectedBlockId = 'ALL') {
-  const blockDescendantIds =
-    selectedBlockId && selectedBlockId !== 'ALL'
-      ? getDescendantLocationIds(campusLocations, selectedBlockId)
+export function getFloorFilterOptions(
+  campusLocations = [],
+  selectedBlockId = 'ALL',
+  selectedBuildingId = 'ALL'
+) {
+  const scopeRootId =
+    selectedBuildingId && selectedBuildingId !== 'ALL'
+      ? selectedBuildingId
+      : selectedBlockId && selectedBlockId !== 'ALL'
+      ? selectedBlockId
       : null;
+
+  const scopeDescendantIds = scopeRootId
+    ? getDescendantLocationIds(campusLocations, scopeRootId)
+    : null;
 
   const grouped = new Map();
   for (const loc of campusLocations) {
     if (loc.location_type !== 'floor') continue;
-    if (blockDescendantIds && !blockDescendantIds.has(loc.id)) continue;
+    if (scopeDescendantIds && !scopeDescendantIds.has(loc.id)) continue;
 
     const label = (loc.name || '').trim();
     if (!label) continue;

@@ -63,9 +63,9 @@ services:
       - key: ENABLE_PRESENTATION_DEMO_SEED
         value: "true"
       - key: DEMO_STAFF_IDENTIFIER
-        value: demo-staff
+        value: demo.admin
       - key: DEMO_STAFF_DISPLAY_NAME
-        value: Demo Facilities Staff
+        value: Demo Admin
       - key: DEMO_STAFF_ROLE
         value: admin
       # Set in Render Dashboard (min 12 chars); hashed with Argon2id on startup, never committed to Git
