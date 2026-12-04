@@ -21,7 +21,7 @@ function buildCampusFixture() {
       locations.push({ id: floorId, parent_id: blockId, location_type: 'floor', name: floorName, is_active: true });
       waterPoints.push({
         id: wpId++,
-        name: `${blockName} - ${floorName} Water Point [Demo]`,
+        name: `${blockName} - ${floorName} Water Point`,
         location: `${blockName}, ${floorName}`,
         building: blockName,
         type: 'dispenser',
@@ -47,7 +47,7 @@ function buildCampusFixture() {
     locations.push({ id: facId, parent_id: null, location_type: 'facility', name: fac, is_active: true });
     waterPoints.push({
       id: wpId++,
-      name: `${fac} Water Point [Demo]`,
+      name: `${fac} Water Point`,
       location: fac,
       building: fac,
       type: 'dispenser',
@@ -79,7 +79,7 @@ test('exact 18-station campus filters: Block 1 + Floor 1, Library, and standalon
     selectedFloorId: 'floor 1',
   });
   assert.equal(b1f1.length, 1);
-  assert.equal(b1f1[0].name, 'Block 1 - Floor 1 Water Point [Demo]');
+  assert.equal(b1f1[0].name, 'Block 1 - Floor 1 Water Point');
 
   // Library facility -> exactly 1 station
   const libOnly = filterWaterPointsStructured({
@@ -88,7 +88,7 @@ test('exact 18-station campus filters: Block 1 + Floor 1, Library, and standalon
     selectedBuildingId: String(library.id),
   });
   assert.equal(libOnly.length, 1);
-  assert.equal(libOnly[0].name, 'Library Water Point [Demo]');
+  assert.equal(libOnly[0].name, 'Library Water Point');
 
   // Standalone facility has NO floor options (no fabricated floors)
   const libFloors = getFloorFilterOptions(locations, 'ALL', String(library.id));
@@ -108,5 +108,5 @@ test('exact 18-station campus filters: Block 1 + Floor 1, Library, and standalon
     searchQuery: 'Devdan',
   });
   assert.equal(searchDevdan.length, 1);
-  assert.equal(searchDevdan[0].name, 'Devdan Hall Water Point [Demo]');
+  assert.equal(searchDevdan[0].name, 'Devdan Hall Water Point');
 });

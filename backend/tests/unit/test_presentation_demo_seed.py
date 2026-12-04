@@ -1,3 +1,4 @@
+# pyrefly: ignore[missing-import]
 from sqlalchemy.orm import Session
 
 from app.cli.seed_presentation_demo import (
@@ -56,10 +57,10 @@ def test_seed_presentation_demo_creates_exact_campus_inventory_and_is_idempotent
     assert len(floors) == 12
     assert {f.name for f in floors} == {"Floor 1", "Floor 2"}
 
-    # Verify all 18 water points are clearly labeled [Demo]
+    # Verify all 18 water points have clean names without [Demo] suffix
     water_points = db.query(WaterPoint).all()
     assert len(water_points) == 18
-    assert all("[Demo]" in wp.name for wp in water_points)
+    assert all("[Demo]" not in wp.name for wp in water_points)
 
     # Verify report status variety (3 unresolved, 2 resolved)
     unresolved = (
@@ -257,6 +258,31 @@ def test_seed_presentation_demo_team_staff_idempotent_and_safe_update(db: Sessio
     db.refresh(ashwin)
     assert (priya.session_version, raushan.session_version, ashwin.session_version) == sv_before
     assert (priya.access_key_hash, raushan.access_key_hash, ashwin.access_key_hash) == hashes_before
+
+
+def test_seed_presentation_demo_strips_demo_suffix_in_place_preserving_ids_and_reports(db: Session):
+    """Existing water points with [Demo] suffix are renamed in place without changing IDs or reports."""
+    seed_presentation_demo(db, staff_access_key=None)
+    target = db.query(WaterPoint).filter(WaterPoint.name == "Block 1 - Floor 1 Water Point").first()
+    assert target is not None
+    original_id = target.id
+    original_report_ids = [r.id for r in db.query(IssueReport).filter(IssueReport.water_point_id == original_id).all()]
+    assert len(original_report_ids) == 1
+
+    # Simulate pre-existing [Demo] suffixed name in DB
+    target.name = "Block 1 - Floor 1 Water Point [Demo]"
+    db.commit()
+
+    rerun = seed_presentation_demo(db, staff_access_key=None)
+    assert rerun["renamed_water_points"] == 1
+    assert len(rerun["inventory"]["created_water_points"]) == 0
+    assert db.query(WaterPoint).count() == 18
+
+    updated = db.query(WaterPoint).filter(WaterPoint.id == original_id).first()
+    assert updated is not None
+    assert updated.name == "Block 1 - Floor 1 Water Point"
+    after_report_ids = [r.id for r in db.query(IssueReport).filter(IssueReport.water_point_id == original_id).all()]
+    assert after_report_ids == original_report_ids
 
 
 def test_seed_presentation_demo_cli_noop_when_disabled(monkeypatch):

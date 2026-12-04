@@ -97,7 +97,7 @@ def _build_demo_manifest() -> Dict[str, Any]:
         for floor_name in BLOCK_FLOORS:
             water_points.append(
                 {
-                    "name": f"{block_name} - {floor_name} Water Point [Demo]",
+                    "name": f"{block_name} - {floor_name} Water Point",
                     "location": f"{block_name}, {floor_name}",
                     "type": "dispenser",
                     "location_path": [block_name, floor_name],
@@ -114,7 +114,7 @@ def _build_demo_manifest() -> Dict[str, Any]:
         )
         water_points.append(
             {
-                "name": f"{facility_name} Water Point [Demo]",
+                "name": f"{facility_name} Water Point",
                 "location": facility_name,
                 "type": "dispenser",
                 "location_path": [facility_name],
@@ -131,7 +131,7 @@ DEMO_INVENTORY_MANIFEST: Dict[str, Any] = _build_demo_manifest()
 
 DEMO_SAMPLE_REPORTS: List[Dict[str, Any]] = [
     {
-        "water_point_name": "Block 1 - Floor 1 Water Point [Demo]",
+        "water_point_name": "Block 1 - Floor 1 Water Point",
         "description": "[Demo] Water not dispensing from station.",
         "status": ReportStatus.REPORTED_UNAVAILABLE.value,
         "hours_ago": 3,
@@ -139,7 +139,7 @@ DEMO_SAMPLE_REPORTS: List[Dict[str, Any]] = [
         "public_note": None,
     },
     {
-        "water_point_name": "Block 3 - Floor 2 Water Point [Demo]",
+        "water_point_name": "Block 3 - Floor 2 Water Point",
         "description": "[Demo] Low water pressure reported by students.",
         "status": ReportStatus.REPORTED_UNAVAILABLE.value,
         "hours_ago": 5,
@@ -147,7 +147,7 @@ DEMO_SAMPLE_REPORTS: List[Dict[str, Any]] = [
         "public_note": None,
     },
     {
-        "water_point_name": "Library Water Point [Demo]",
+        "water_point_name": "Library Water Point",
         "description": "[Demo] Filter service light is blinking and flow is slow.",
         "status": ReportStatus.REPORTED_UNAVAILABLE.value,
         "hours_ago": 2,
@@ -155,7 +155,7 @@ DEMO_SAMPLE_REPORTS: List[Dict[str, Any]] = [
         "public_note": "[Demo] Facilities team notified; filter inspection scheduled.",
     },
     {
-        "water_point_name": "Block 2 - Floor 1 Water Point [Demo]",
+        "water_point_name": "Block 2 - Floor 1 Water Point",
         "description": "[Demo] Tap valve was leaking continuously.",
         "status": ReportStatus.STAFF_CONFIRMED_RESOLVED.value,
         "hours_ago": 18,
@@ -163,7 +163,7 @@ DEMO_SAMPLE_REPORTS: List[Dict[str, Any]] = [
         "resolution_notes": "[Demo] Replaced valve seal and confirmed normal operation.",
     },
     {
-        "water_point_name": "Canteen Water Point [Demo]",
+        "water_point_name": "Canteen Water Point",
         "description": "[Demo] Water supply temporarily stopped during lunch rush.",
         "status": ReportStatus.STAFF_CONFIRMED_RESOLVED.value,
         "hours_ago": 26,
@@ -351,6 +351,43 @@ def ensure_demo_staff_account(
     return {"status": "updated", "account": existing}
 
 
+def strip_demo_suffix_from_water_points(db: Session) -> int:
+    """
+    In-place rename of the 18 campus water points that previously carried a
+    `` [Demo]`` suffix, preserving their IDs, relationships, locations, types,
+    and statuses without deleting or recreating records.
+    """
+    renamed = 0
+    for wp_spec in DEMO_INVENTORY_MANIFEST["water_points"]:
+        clean_name = wp_spec["name"]
+        old_name = f"{clean_name} [Demo]"
+        existing_old = (
+            db.query(WaterPoint)
+            .filter(func.lower(WaterPoint.name) == old_name.lower())
+            .first()
+        )
+        if existing_old is None:
+            continue
+
+        existing_clean = (
+            db.query(WaterPoint)
+            .filter(
+                func.lower(WaterPoint.name) == clean_name.lower(),
+                WaterPoint.campus_location_id == existing_old.campus_location_id,
+            )
+            .first()
+        )
+        if existing_clean is not None:
+            continue
+
+        existing_old.name = clean_name
+        renamed += 1
+
+    if renamed:
+        db.commit()
+    return renamed
+
+
 def seed_presentation_demo(
     db: Session,
     *,
@@ -367,6 +404,7 @@ def seed_presentation_demo(
     or overwritten.
     """
     cleanup_summary = cleanup_legacy_demo_records(db)
+    renamed_water_points = strip_demo_suffix_from_water_points(db)
 
     inventory_summary = initialize_campus_inventory(
         db, DEMO_INVENTORY_MANIFEST, dry_run=False
@@ -494,6 +532,7 @@ def seed_presentation_demo(
 
     return {
         "cleanup": cleanup_summary,
+        "renamed_water_points": renamed_water_points,
         "inventory": inventory_summary,
         "staff_status": staff_summary["status"],
         "staff_identifier": demo_staff.identifier if demo_staff else None,
