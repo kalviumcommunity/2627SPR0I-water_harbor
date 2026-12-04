@@ -12,12 +12,6 @@ import {
 import { useApp } from '../context/useApp';
 import { BRAND } from '../utils/constants';
 
-const emblemModules = import.meta.glob('../assets/christ-emblem.png', {
-  eager: true,
-  import: 'default',
-});
-const christEmblemUrl = Object.values(emblemModules)[0] || null;
-
 /**
  * Institutional Global Header (CHRIST University — Water Harbour)
  * Matches the dashboard reference header while preserving error banner,
@@ -80,24 +74,21 @@ export function Navbar() {
           <div className="flex items-center min-w-0">
             <Link
               to="/"
-              className="hidden min-[440px]:inline-flex items-center min-h-[40px] md:min-h-0 shrink-0 rounded-[6px]"
+              className="inline-flex items-center gap-2 sm:gap-2.5 min-h-[40px] md:min-h-0 shrink-0 rounded-[6px]"
               aria-label={`${BRAND.university} — ${BRAND.product} Home`}
             >
-              {christEmblemUrl ? (
-                <img
-                  src={christEmblemUrl}
-                  alt={BRAND.university}
-                  className="h-[42px] w-auto object-contain"
-                />
-              ) : (
-                <span className="text-[12px] sm:text-[13px] font-bold uppercase tracking-[0.06em] text-[#142D55] leading-tight">
-                  {BRAND.university}
-                </span>
-              )}
+              <img
+                src="/christ-university-logo.png"
+                alt={`${BRAND.university} logo`}
+                className="h-9 sm:h-10 w-auto object-contain shrink-0"
+              />
+              <span className="hidden min-[440px]:inline text-[12px] sm:text-[13px] font-bold uppercase tracking-[0.06em] text-[#142D55] leading-none whitespace-nowrap">
+                {BRAND.university}
+              </span>
             </Link>
 
             <div
-              className="hidden min-[440px]:block h-8 w-px bg-[#DFE5F0] mx-3 sm:mx-4 shrink-0"
+              className="h-8 w-px bg-[#D9C99A]/70 mx-2.5 sm:mx-4 shrink-0"
               aria-hidden="true"
             />
 
@@ -112,11 +103,9 @@ export function Navbar() {
                 strokeWidth={2.2}
               />
               <div className="flex flex-col min-w-0">
-                {!christEmblemUrl && (
-                  <span className="block min-[440px]:hidden text-[10px] font-bold uppercase tracking-[0.05em] text-[#526075] leading-none mb-0.5">
-                    {BRAND.university}
-                  </span>
-                )}
+                <span className="block min-[440px]:hidden text-[10px] font-bold uppercase tracking-[0.05em] text-[#526075] leading-none mb-0.5">
+                  {BRAND.university}
+                </span>
                 <span className="font-heading font-bold text-[15px] sm:text-[16px] leading-tight tracking-tight truncate">
                   <span className="text-[#142D55] group-hover:text-[#193C70] transition-colors">
                     {productLead}
