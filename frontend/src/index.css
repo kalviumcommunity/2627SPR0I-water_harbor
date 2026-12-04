@@ -87,10 +87,10 @@ body {
 
 /* Global soft light-blue-to-white atmospheric page background */
 .wh-app-gradient {
-  background-color: #fbfdff;
+  background-color: #fafdff;
   background-image:
-    radial-gradient(ellipse 65% 55% at 0% 0%, #eaf5ff 0%, #f3f9ff 34%, rgba(255, 255, 255, 0) 70%),
-    radial-gradient(ellipse 65% 55% at 100% 100%, #eaf5ff 0%, #f3f9ff 34%, rgba(255, 255, 255, 0) 70%);
+    radial-gradient(ellipse 72% 60% at 0% 0%, #d8ecff 0%, #eaf4ff 38%, rgba(255, 255, 255, 0) 74%),
+    radial-gradient(ellipse 72% 60% at 100% 100%, #d8ecff 0%, #eaf4ff 38%, rgba(255, 255, 255, 0) 74%);
   background-repeat: no-repeat;
   background-size: 100% 100%;
 }
