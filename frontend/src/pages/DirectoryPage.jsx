@@ -377,7 +377,10 @@ export function DirectoryPage() {
                 <select
                   aria-label="Filter by block"
                   value={selectedBlockId}
-                  onChange={(e) => setSelectedBlockId(e.target.value)}
+                  onChange={(e) => {
+                    setSelectedBlockId(e.target.value);
+                    setSelectedFloorId('ALL');
+                  }}
                   disabled={blocks.length === 0}
                   className="min-h-[40px] md:min-h-[36px] py-1.5 px-2.5 bg-[#F8F9FC] text-[#142D55] border border-[rgba(190,175,135,0.32)] rounded-[7px] text-xs font-medium focus:bg-white focus:border-[#193C70] cursor-pointer disabled:opacity-50"
                 >

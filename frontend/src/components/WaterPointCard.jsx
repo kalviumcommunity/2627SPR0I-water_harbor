@@ -66,14 +66,15 @@ export function WaterPointCard({
   return (
     <article
       data-testid="water-point-card"
-      className="wh-card water-point-card p-4 sm:p-5 flex flex-col justify-between group"
+      data-status={computedStatus}
+      className="wh-wp-card water-point-card p-4 sm:p-5 flex flex-col justify-between group"
     >
       <div>
         {/* Header: Facility/Type Pills + Status Dot Badge */}
         <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="inline-block px-2 py-0.5 text-[11px] font-medium text-[#526075] bg-[#F5F0E4]/75 border border-[rgba(196,164,92,0.30)] rounded-[5px]">
-              {waterPoint.building || 'Campus Facility'}
+              {waterPoint.location_path?.[0]?.name || waterPoint.building || 'Campus Facility'}
             </span>
             {typeLabel && (
               <span className="inline-block px-2 py-0.5 text-[11px] font-medium text-[#142D55] bg-[#EAF1FA] border border-[rgba(40,85,138,0.14)] rounded-[5px]">

@@ -65,6 +65,18 @@ export function buildLocationDisplayLabel(location, locationsById) {
   return `${parts.join(' › ')} (${formatLocationType(location.location_type)})`;
 }
 
+export function buildLocationBreadcrumb(location, locationsById) {
+  const parts = [];
+  let cursor = location;
+  const seen = new Set();
+  while (cursor && !seen.has(cursor.id)) {
+    seen.add(cursor.id);
+    parts.unshift(cursor.name);
+    cursor = cursor.parent_id ? locationsById.get(cursor.parent_id) : null;
+  }
+  return parts.join(' › ');
+}
+
 /**
  * Collect the selected location ID and all of its descendant location IDs.
  */
@@ -92,6 +104,14 @@ export function getDescendantLocationIds(campusLocations, rootLocationId) {
     }
   }
   return result;
+}
+
+export function getFloorsForBlock(campusLocations, selectedBlockId) {
+  const floors = campusLocations.filter((location) => location.location_type === 'floor');
+  if (selectedBlockId === 'ALL') return floors;
+  const descendantIds = getDescendantLocationIds(campusLocations, selectedBlockId);
+  if (!descendantIds) return [];
+  return floors.filter((floor) => descendantIds.has(floor.id));
 }
 
 /**

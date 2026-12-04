@@ -17,6 +17,27 @@ import { getReportPhotoUrl } from '../src/lib/api.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const srcDir = path.resolve(__dirname, '../src');
 
+test('location breadcrumbs and block floor cascade use structured ancestors', () => {
+  const campusLocations = [
+    { id: 1, parent_id: null, location_type: 'block', name: 'Block 1' },
+    { id: 2, parent_id: 1, location_type: 'floor', name: 'Floor 1' },
+    { id: 3, parent_id: 1, location_type: 'floor', name: 'Floor 2' },
+    { id: 4, parent_id: null, location_type: 'block', name: 'Block 2' },
+    { id: 5, parent_id: 4, location_type: 'floor', name: 'Floor 1' },
+  ];
+  const byId = new Map(campusLocations.map((location) => [location.id, location]));
+
+  assert.equal(
+    buildLocationBreadcrumb(campusLocations[1], byId),
+    'Block 1 › Floor 1'
+  );
+  assert.deepEqual(
+    getFloorsForBlock(campusLocations, '1').map((floor) => floor.id),
+    [2, 3]
+  );
+  assert.equal(getFloorsForBlock(campusLocations, 'ALL').length, 3);
+});
+
 test('structured location and category filters filter hierarchical water points accurately', () => {
   const campusLocations = [
     { id: 1, parent_id: null, location_type: 'campus', name: 'Main Campus', is_active: true },

@@ -72,6 +72,42 @@ Create a `.env` file in `backend/` based on `backend/.env.example`:
 Create a `.env` file in `frontend/` based on `frontend/.env.example`:
 - `VITE_API_URL`: Backend API base URL (`http://localhost:8000` for split local dev; leave blank in same-origin reverse proxy mode).
 
+## Seed campus locations from docs/water_points.md
+
+The location seed is explicit and opt-in. It never runs at application startup.
+
+Run a dry run first:
+
+```powershell
+Set-Location backend
+$env:DATABASE_URL='postgresql+psycopg://gowrish:waterharbor_dev@localhost:5433/waterpoint_db'
+python -m app.cli.seed_campus_locations --doc ..\docs\water_points.md --dry-run
+```
+
+Run the real seed from the host virtual environment (the compose PostgreSQL port is `5433`):
+
+```powershell
+Set-Location backend
+$env:DATABASE_URL='postgresql+psycopg://gowrish:waterharbor_dev@localhost:5433/waterpoint_db'
+python -m app.cli.seed_campus_locations --doc ..\docs\water_points.md
+```
+
+Running the command again is idempotent: existing sibling names and codes are skipped and staff
+renames or edits are never overwritten. The Docker backend image build context is `./backend`, so
+`docs/water_points.md` is not copied into that image; use the host command above or mount the docs
+directory into a container run.
+
+Verify with:
+
+```bash
+curl -s http://localhost:8000/api/campus-locations
+```
+
+The documented seed is 6 blocks, 12 floors, and 5 facilities. A repeat seed should report
+`0 created, 23 skipped` and the API should retain counts of `block: 6`, `floor: 12`, and
+`facility: 5`. Existing locations, including fixtures such as `Central Library`, remain untouched;
+staff may deactivate them in the admin UI.
+
 ---
 
 ## 3. Project Walkthrough & Presentation Guide

@@ -57,3 +57,11 @@ A structured overview of campus locations for **Water Harbor**, grouped into **A
 | **Sports Ground** | `FAC-SPORTS` | Facility |
 | **Auditorium** | `FAC-AUDI` | Facility |
 | **Administration Office** | `FAC-ADMIN` | Facility |
+
+## Water Points
+
+| Name | Location detail | Place | Type |
+| :--- | :--- | :--- | :--- |
+<!-- Example: | Water Cooler | Near the main entrance | BLK-1 > Floor 1 | water_cooler | -->
+
+Add one row per real dispenser, then re-run the seed.
