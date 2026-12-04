@@ -34,6 +34,7 @@ from sqlalchemy.orm import Session
 
 from app.cli.init_campus_inventory import initialize_campus_inventory
 from app.cli.provision_staff import MIN_KEY_LENGTH, provision_staff_account
+from app.core.security import hash_access_key, is_access_key_in_use, verify_access_key
 from app.db.session import SessionLocal
 from app.models.campus_location import CampusLocation
 from app.models.issue_event import IssueEvent
@@ -272,6 +273,13 @@ def cleanup_legacy_demo_records(db: Session) -> Dict[str, int]:
     }
 
 
+DEMO_TEAM_STAFF_SPECS = (
+    ("priya", "Priya", "admin", "DEMO_STAFF_PRIYA_ACCESS_KEY"),
+    ("raushan", "Raushan", "technician", "DEMO_STAFF_RAUSHAN_ACCESS_KEY"),
+    ("ashwin", "Ashwin", "technician", "DEMO_STAFF_ASHWIN_ACCESS_KEY"),
+)
+
+
 def ensure_demo_staff_account(
     db: Session,
     identifier: str,
@@ -280,32 +288,67 @@ def ensure_demo_staff_account(
     access_key: Optional[str],
 ) -> Dict[str, Any]:
     """
-    Idempotently provision a single presentation demo staff account using Argon2id.
-    Never modifies an existing account and never logs the access key.
+    Idempotently provision or reconcile a presentation demo staff account using Argon2id.
+
+    - Creates the account when missing and ``access_key`` is configured (>= 12 chars).
+    - If the account already exists and the configured ``access_key`` already verifies
+      against the stored Argon2id hash (and role/display_name/active match), makes NO
+      changes and preserves ``session_version`` so restarts never invalidate sessions.
+    - If the account already exists with a different key, role, or inactive state,
+      safely updates it without affecting unrelated staff accounts or reports.
+    - Never stores or logs plaintext access keys.
     """
     ident = identifier.strip().lower()
+    norm_display_name = display_name.strip() or ident
+    norm_role = (role or "admin").strip().lower()
+    if norm_role not in ("admin", "technician"):
+        raise ValueError(f"Invalid role '{role}' for '{ident}'. Must be 'admin' or 'technician'.")
+
     existing = db.query(StaffAccount).filter(StaffAccount.identifier == ident).first()
-    if existing is not None:
-        return {"status": "skipped", "account": existing}
 
     if not access_key or not access_key.strip():
-        return {"status": "missing_key", "account": None}
+        return {"status": "missing_key", "account": existing}
 
     trimmed_key = access_key.strip()
     if len(trimmed_key) < MIN_KEY_LENGTH:
         raise ValueError(
-            f"DEMO_STAFF_ACCESS_KEY must be at least {MIN_KEY_LENGTH} characters long."
+            f"Access key for '{ident}' must be at least {MIN_KEY_LENGTH} characters long."
         )
 
-    account = provision_staff_account(
-        db,
-        identifier=ident,
-        display_name=display_name.strip() or "Demo Admin",
-        plain_key=trimmed_key,
-        role=role.strip().lower() or "admin",
-        is_active=True,
+    if existing is None:
+        account = provision_staff_account(
+            db,
+            identifier=ident,
+            display_name=norm_display_name,
+            plain_key=trimmed_key,
+            role=norm_role,
+            is_active=True,
+        )
+        return {"status": "created", "account": account}
+
+    key_matches = verify_access_key(trimmed_key, existing.access_key_hash)
+    metadata_matches = (
+        existing.role == norm_role
+        and existing.display_name == norm_display_name
+        and existing.is_active is True
     )
-    return {"status": "created", "account": account}
+    if key_matches and metadata_matches:
+        return {"status": "unchanged", "account": existing}
+
+    if not key_matches:
+        if is_access_key_in_use(db, trimmed_key, exclude_id=existing.id):
+            raise ValueError(
+                f"Access key for '{ident}' is already in use by another staff account."
+            )
+        existing.access_key_hash = hash_access_key(trimmed_key)
+        existing.session_version = (existing.session_version or 1) + 1
+
+    existing.display_name = norm_display_name
+    existing.role = norm_role
+    existing.is_active = True
+    db.commit()
+    db.refresh(existing)
+    return {"status": "updated", "account": existing}
 
 
 def seed_presentation_demo(
@@ -315,12 +358,13 @@ def seed_presentation_demo(
     staff_display_name: str = "Demo Admin",
     staff_role: str = "admin",
     staff_access_key: Optional[str] = None,
+    team_staff_keys: Optional[Dict[str, Optional[str]]] = None,
 ) -> Dict[str, Any]:
     """
     Idempotently populate presentation demo locations, water points, sample
-    issue reports, and (when ``staff_access_key`` is provided) one demo staff
-    account. Only obsolete legacy demo records are replaced; real or
-    user-created records are never deleted or overwritten.
+    issue reports, and env-configured demo staff accounts. Only obsolete legacy
+    demo records are replaced; real or user-created records are never deleted
+    or overwritten.
     """
     cleanup_summary = cleanup_legacy_demo_records(db)
 
@@ -336,6 +380,18 @@ def seed_presentation_demo(
         access_key=staff_access_key,
     )
     demo_staff: Optional[StaffAccount] = staff_summary["account"]
+
+    team_keys = team_staff_keys or {}
+    team_staff_statuses: Dict[str, str] = {}
+    for ident, disp_name, role_val, _env_var in DEMO_TEAM_STAFF_SPECS:
+        res = ensure_demo_staff_account(
+            db,
+            identifier=ident,
+            display_name=disp_name,
+            role=role_val,
+            access_key=team_keys.get(ident),
+        )
+        team_staff_statuses[ident] = res["status"]
 
     now = datetime.now(timezone.utc)
     created_reports: List[str] = []
@@ -441,6 +497,7 @@ def seed_presentation_demo(
         "inventory": inventory_summary,
         "staff_status": staff_summary["status"],
         "staff_identifier": demo_staff.identifier if demo_staff else None,
+        "team_staff_statuses": team_staff_statuses,
         "created_reports": created_reports,
         "skipped_reports": skipped_reports,
     }
@@ -468,6 +525,10 @@ def main(argv: Optional[list] = None) -> int:
     staff_display_name = os.getenv("DEMO_STAFF_DISPLAY_NAME", "Demo Admin")
     staff_role = os.getenv("DEMO_STAFF_ROLE", "admin")
     staff_access_key = os.getenv("DEMO_STAFF_ACCESS_KEY")
+    team_staff_keys = {
+        ident: os.getenv(env_var)
+        for ident, _disp, _role, env_var in DEMO_TEAM_STAFF_SPECS
+    }
 
     db = SessionLocal()
     try:
@@ -477,21 +538,21 @@ def main(argv: Optional[list] = None) -> int:
             staff_display_name=staff_display_name,
             staff_role=staff_role,
             staff_access_key=staff_access_key,
+            team_staff_keys=team_staff_keys,
         )
         inv = result["inventory"]
         cln = result["cleanup"]
+        team_summary = ", ".join(
+            f"{k}={v}" for k, v in result["team_staff_statuses"].items()
+        )
         print(
             "Presentation demo seed complete: "
             f"cleaned_legacy(wp={cln['removed_water_points']}, loc={cln['removed_locations']}, rep={cln['removed_reports']}), "
             f"locations={len(inv['created_locations'])} created/{len(inv['skipped_locations'])} skipped, "
             f"water_points={len(inv['created_water_points'])} created/{len(inv['skipped_water_points'])} skipped, "
             f"reports={len(result['created_reports'])} created/{len(result['skipped_reports'])} skipped, "
-            f"demo_staff={result['staff_status']}."
+            f"demo_staff={result['staff_status']}, team_staff=({team_summary})."
         )
-        if result["staff_status"] == "missing_key":
-            print(
-                "Note: DEMO_STAFF_ACCESS_KEY is not set; demo staff account was not provisioned."
-            )
         return 0
     except ValueError as exc:
         db.rollback()

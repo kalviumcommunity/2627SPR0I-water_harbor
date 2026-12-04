@@ -71,6 +71,12 @@ services:
       # Set in Render Dashboard (min 12 chars); hashed with Argon2id on startup, never committed to Git
       - key: DEMO_STAFF_ACCESS_KEY
         sync: false
+      - key: DEMO_STAFF_PRIYA_ACCESS_KEY
+        sync: false
+      - key: DEMO_STAFF_RAUSHAN_ACCESS_KEY
+        sync: false
+      - key: DEMO_STAFF_ASHWIN_ACCESS_KEY
+        sync: false
       - key: WHATSAPP_VERIFY_TOKEN
         sync: false
       - key: WHATSAPP_APP_SECRET

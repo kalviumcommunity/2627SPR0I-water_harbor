@@ -94,7 +94,7 @@ def test_seed_presentation_demo_creates_exact_campus_inventory_and_is_idempotent
     assert len(second["inventory"]["created_locations"]) == 0
     assert len(second["inventory"]["created_water_points"]) == 0
     assert len(second["created_reports"]) == 0
-    assert second["staff_status"] == "skipped"
+    assert second["staff_status"] == "unchanged"
     assert db.query(WaterPoint).count() == 18
     assert db.query(IssueReport).count() == 5
     assert db.query(StaffAccount).count() == 1
@@ -170,6 +170,93 @@ def test_seed_presentation_demo_replaces_only_legacy_demo_and_preserves_user_rec
     rerun = seed_presentation_demo(db, staff_access_key=None)
     assert len(rerun["created_reports"]) == 0
     assert db.query(IssueReport).count() == 5
+
+
+def test_seed_presentation_demo_team_staff_idempotent_and_safe_update(db: Session):
+    """Provisions priya, raushan, ashwin alongside demo.admin; updates mismatched key/role; preserves sessions on restart."""
+    admin_key = "AdminTestKey#2026"
+    priya_key = "PriyaTestKey#2026"
+    raushan_key = "RaushanTestKey#2026"
+    ashwin_key = "AshwinTestKey#2026"
+
+    # Pre-existing unrelated staff account + existing priya with wrong role/old key
+    unrelated = StaffAccount(
+        identifier="facilities-lead",
+        display_name="Facilities Lead",
+        role="admin",
+        access_key_hash=authenticate_staff.__globals__["hash_access_key"]("UnrelatedKey#2026"),
+        is_active=True,
+    )
+    existing_priya = StaffAccount(
+        identifier="priya",
+        display_name="Priya Old",
+        role="technician",
+        access_key_hash=authenticate_staff.__globals__["hash_access_key"]("OldPriyaKey#2025"),
+        is_active=True,
+    )
+    db.add_all([unrelated, existing_priya])
+    db.commit()
+
+    first = seed_presentation_demo(
+        db,
+        staff_identifier="demo.admin",
+        staff_display_name="Demo Admin",
+        staff_role="admin",
+        staff_access_key=admin_key,
+        team_staff_keys={
+            "priya": priya_key,
+            "raushan": raushan_key,
+            "ashwin": ashwin_key,
+        },
+    )
+    assert first["staff_status"] == "created"
+    assert first["team_staff_statuses"] == {
+        "priya": "updated",
+        "raushan": "created",
+        "ashwin": "created",
+    }
+
+    # Verify all 3 team accounts + demo.admin + unrelated account exist and authenticate
+    priya = db.query(StaffAccount).filter(StaffAccount.identifier == "priya").first()
+    raushan = db.query(StaffAccount).filter(StaffAccount.identifier == "raushan").first()
+    ashwin = db.query(StaffAccount).filter(StaffAccount.identifier == "ashwin").first()
+    assert priya is not None and priya.role == "admin" and priya.display_name == "Priya"
+    assert raushan is not None and raushan.role == "technician" and raushan.display_name == "Raushan"
+    assert ashwin is not None and ashwin.role == "technician" and ashwin.display_name == "Ashwin"
+    assert db.query(StaffAccount).filter(StaffAccount.identifier == "facilities-lead").count() == 1
+
+    assert authenticate_staff(db, access_key=priya_key, identifier="priya").id == priya.id
+    assert authenticate_staff(db, access_key=raushan_key, identifier="raushan").id == raushan.id
+    assert authenticate_staff(db, access_key=ashwin_key, identifier="ashwin").id == ashwin.id
+
+    # Capture session_version and hashes before simulated restart
+    sv_before = (priya.session_version, raushan.session_version, ashwin.session_version)
+    hashes_before = (priya.access_key_hash, raushan.access_key_hash, ashwin.access_key_hash)
+
+    # Simulated backend restart with same env vars: must NOT rotate keys or invalidate sessions
+    second = seed_presentation_demo(
+        db,
+        staff_identifier="demo.admin",
+        staff_display_name="Demo Admin",
+        staff_role="admin",
+        staff_access_key=admin_key,
+        team_staff_keys={
+            "priya": priya_key,
+            "raushan": raushan_key,
+            "ashwin": ashwin_key,
+        },
+    )
+    assert second["staff_status"] == "unchanged"
+    assert second["team_staff_statuses"] == {
+        "priya": "unchanged",
+        "raushan": "unchanged",
+        "ashwin": "unchanged",
+    }
+    db.refresh(priya)
+    db.refresh(raushan)
+    db.refresh(ashwin)
+    assert (priya.session_version, raushan.session_version, ashwin.session_version) == sv_before
+    assert (priya.access_key_hash, raushan.access_key_hash, ashwin.access_key_hash) == hashes_before
 
 
 def test_seed_presentation_demo_cli_noop_when_disabled(monkeypatch):
