@@ -59,6 +59,18 @@ services:
       # Meta WhatsApp Cloud API (kept disabled on Render free tier due to 15-min idle sleep)
       - key: WHATSAPP_ENABLED
         value: "false"
+      # Presentation demo seeding (isolated from normal production; opt-in via env var)
+      - key: ENABLE_PRESENTATION_DEMO_SEED
+        value: "true"
+      - key: DEMO_STAFF_IDENTIFIER
+        value: demo-staff
+      - key: DEMO_STAFF_DISPLAY_NAME
+        value: Demo Facilities Staff
+      - key: DEMO_STAFF_ROLE
+        value: admin
+      # Set in Render Dashboard (min 12 chars); hashed with Argon2id on startup, never committed to Git
+      - key: DEMO_STAFF_ACCESS_KEY
+        sync: false
       - key: WHATSAPP_VERIFY_TOKEN
         sync: false
       - key: WHATSAPP_APP_SECRET

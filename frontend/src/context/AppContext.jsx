@@ -288,6 +288,17 @@ export function AppProvider({ children }) {
     try {
       const createdReport = await submitReport(numericId, trimmedDesc, photoFile);
       setReports((prev) => [createdReport, ...prev]);
+      setWaterPoints((prev) =>
+        prev.map((wp) =>
+          wp.id === numericId
+            ? {
+                ...wp,
+                current_status: 'reported_unavailable',
+                active_report_id: createdReport.id,
+              }
+            : wp
+        )
+      );
       setError(null);
       showToast('Thank you! Your report has been noted.', 'success');
       return { success: true, report: createdReport };
@@ -405,6 +416,19 @@ export function AppProvider({ children }) {
       setReports((prev) =>
         prev.map((r) => (r.id === reportId ? updated : r))
       );
+      if (updated?.water_point_id) {
+        setWaterPoints((prev) =>
+          prev.map((wp) =>
+            wp.id === updated.water_point_id
+              ? {
+                  ...wp,
+                  current_status: 'staff_confirmed_resolved',
+                  active_report_id: null,
+                }
+              : wp
+          )
+        );
+      }
       setError(null);
       showToast('Water point marked resolved!', 'success');
       return updated;

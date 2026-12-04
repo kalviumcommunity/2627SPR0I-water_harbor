@@ -27,7 +27,7 @@ export function getReportPhotoUrl(photoUrl) {
 
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 12000,
+  timeout: 45000,
   withCredentials: true, // Enable sending HttpOnly cookies cross-origin / same-origin
   headers: {
     'Content-Type': 'application/json',

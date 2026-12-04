@@ -6,6 +6,10 @@ set -eu
 
 alembic upgrade head
 
+if [ "${ENABLE_PRESENTATION_DEMO_SEED:-false}" = "true" ]; then
+  python -m app.cli.seed_presentation_demo
+fi
+
 exec uvicorn app.main:app \
   --host 0.0.0.0 \
   --port "${PORT:-8000}" \

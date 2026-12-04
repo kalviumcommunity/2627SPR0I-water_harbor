@@ -259,7 +259,9 @@ export function ReportPage() {
                 className="w-full px-3 py-2 bg-white text-[#102454] border border-[#DFE6F0] rounded-lg text-xs sm:text-sm font-medium focus:border-[#102454] focus:ring-1 focus:ring-[#102454] cursor-pointer"
                 disabled={isSubmitting}
               >
-                {activeWaterPoints.length === 0 ? (
+                {loading && activeWaterPoints.length === 0 ? (
+                  <option value="">Loading water points...</option>
+                ) : activeWaterPoints.length === 0 ? (
                   <option value="">No active water points available</option>
                 ) : (
                   activeWaterPoints.map((wp) => (
