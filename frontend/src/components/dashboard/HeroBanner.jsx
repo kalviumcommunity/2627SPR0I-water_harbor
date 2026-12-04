@@ -1,13 +1,7 @@
-const heroImageModules = import.meta.glob('../../assets/campus-hero.jpg', {
-  eager: true,
-  import: 'default',
-});
-const campusHeroUrl = Object.values(heroImageModules)[0] || null;
-
 /**
  * Institutional Dashboard Hero Banner
- * Uses campus-hero.jpg with directional navy gradient overlay when present,
- * or falls back cleanly to the institutional navy gradient when absent.
+ * Renders the local campus background visual behind a dominant dark navy
+ * translucent overlay to preserve text contrast and institutional branding.
  */
 export function HeroBanner() {
   return (
@@ -15,24 +9,19 @@ export function HeroBanner() {
       aria-label="Campus Hydration Banner"
       className="relative w-full h-[132px] sm:h-[146px] rounded-[13px] overflow-hidden wh-hero-gradient shadow-[0_4px_14px_rgba(20,45,85,0.10)] flex items-center"
     >
-      {campusHeroUrl && (
-        <>
-          <img
-            src={campusHeroUrl}
-            alt=""
-            loading="eager"
-            className="absolute inset-0 w-full h-full object-cover object-center"
-          />
-          <div
-            aria-hidden="true"
-            className="absolute inset-0"
-            style={{
-              background:
-                'linear-gradient(90deg, rgba(12,34,67,0.92) 0%, rgba(12,34,67,0.65) 45%, rgba(12,34,67,0.10) 100%)',
-            }}
-          />
-        </>
-      )}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-cover bg-center bg-no-repeat"
+        style={{ backgroundImage: "url('/campus-hero-bg.jpg')" }}
+      />
+      <div
+        aria-hidden="true"
+        className="absolute inset-0"
+        style={{
+          background:
+            'linear-gradient(105deg, rgba(12, 34, 67, 0.90) 0%, rgba(16, 42, 82, 0.78) 52%, rgba(20, 45, 85, 0.66) 100%)',
+        }}
+      />
 
       <div className="relative z-10 px-6 sm:px-[30px] max-w-[340px]">
         <h1 className="font-heading text-[22px] sm:text-[28px] font-bold text-white leading-[1.15] tracking-tight">
