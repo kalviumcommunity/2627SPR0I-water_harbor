@@ -1,20 +1,16 @@
 import { Link } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
-import { MessageCircle, ExternalLink, Smartphone, ArrowRight } from 'lucide-react';
+import { MessageCircle, ExternalLink, Smartphone, ArrowRight, Clock } from 'lucide-react';
 import { getWhatsAppConfig } from '../../lib/whatsapp';
 
 /**
- * Student-facing WhatsApp Reporting Section with scannable QR code and direct
- * mobile chat link. Reads the reporting phone number from frontend environment
- * configuration (`VITE_WHATSAPP_REPORT_NUMBER`) and hides cleanly when
- * WhatsApp reporting is disabled or unconfigured.
+ * Student-facing WhatsApp Reporting Section.
+ * When configured, renders a scannable QR code and direct mobile chat link.
+ * When unconfigured (disabled), renders a clean planned-integration status
+ * card without internal config warnings or non-working QR/chat links.
  */
 export function WhatsAppReportCard({ config: configOverride = null }) {
   const { isConfigured, prefillMessage, chatUrl } = configOverride || getWhatsAppConfig();
-
-  if (!isConfigured) {
-    return null;
-  }
 
   return (
     <section
@@ -23,7 +19,7 @@ export function WhatsAppReportCard({ config: configOverride = null }) {
       className="wh-card p-4 sm:p-5"
     >
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
-        {/* Left: Institutional copy, format guidance, and mobile CTA */}
+        {/* Left: Institutional copy, format guidance, and action CTA */}
         <div className="space-y-2.5 min-w-0 flex-1">
           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#E8F5EC] text-[#1E6B3E] border border-[#C5E6CF]">
             <MessageCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -35,7 +31,9 @@ export function WhatsAppReportCard({ config: configOverride = null }) {
               Report an Unavailable Water Point via WhatsApp
             </h2>
             <p className="text-xs sm:text-[13px] text-[#526075] mt-1 leading-relaxed max-w-2xl">
-              Scan the QR code on desktop or tap the button on mobile to open WhatsApp with a prefilled issue message. Your report is logged directly to the Campus WaterPoint Board and facilities queue.
+              {isConfigured
+                ? 'Scan the QR code on desktop or tap the button on mobile to open WhatsApp with a prefilled issue message. Your report is logged directly to the Campus WaterPoint Board and facilities queue.'
+                : 'Students will soon be able to report water-point issues directly through WhatsApp. Once enabled, messages sent in the format below will be logged directly to the Campus WaterPoint Board and facilities queue.'}
             </p>
           </div>
 
@@ -45,49 +43,78 @@ export function WhatsAppReportCard({ config: configOverride = null }) {
           </div>
 
           <div className="pt-1 flex flex-wrap items-center gap-2.5">
-            <a
-              href={chatUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              data-testid="whatsapp-direct-link"
-              className="min-h-[42px] md:min-h-[38px] px-4 py-2 rounded-[7px] bg-[#1E6B3E] hover:bg-[#175732] text-white text-xs sm:text-[13px] font-semibold inline-flex items-center justify-center gap-2 transition-colors shadow-xs"
-            >
-              <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Open WhatsApp Chat</span>
-              <ExternalLink className="w-3.5 h-3.5 shrink-0 opacity-85" aria-hidden="true" />
-            </a>
+            {isConfigured ? (
+              <>
+                <a
+                  href={chatUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="whatsapp-direct-link"
+                  className="min-h-[42px] md:min-h-[38px] px-4 py-2 rounded-[7px] bg-[#1E6B3E] hover:bg-[#175732] text-white text-xs sm:text-[13px] font-semibold inline-flex items-center justify-center gap-2 transition-colors shadow-xs"
+                >
+                  <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Open WhatsApp Chat</span>
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0 opacity-85" aria-hidden="true" />
+                </a>
 
-            <Link
-              to="/report"
-              className="wh-btn-secondary min-h-[42px] md:min-h-[38px] px-3.5 py-2 text-xs font-semibold inline-flex items-center justify-center gap-1.5"
-            >
-              <span>Use Web Form Instead</span>
-              <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            </Link>
+                <Link
+                  to="/report"
+                  className="wh-btn-secondary min-h-[42px] md:min-h-[38px] px-3.5 py-2 text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+                >
+                  <span>Use Web Form Instead</span>
+                  <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                </Link>
+              </>
+            ) : (
+              <Link
+                to="/report"
+                className="wh-btn-gold min-h-[42px] md:min-h-[38px] px-4 py-2 text-xs font-semibold rounded-[7px] inline-flex items-center justify-center gap-1.5"
+              >
+                <span>Report via Web Form</span>
+                <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              </Link>
+            )}
           </div>
         </div>
 
-        {/* Right: Scannable QR Code */}
+        {/* Right: Scannable QR Code or Planned Integration Status */}
         <div className="shrink-0 flex flex-col items-center justify-center">
-          <div
-            data-testid="whatsapp-qr-container"
-            className="flex flex-col items-center gap-2 p-3 rounded-[10px] bg-white border border-[rgba(190,175,135,0.34)] shadow-[0_2px_8px_rgba(20,45,85,0.05)]"
-          >
-            <QRCodeSVG
-              value={chatUrl}
-              size={152}
-              level="M"
-              marginSize={2}
-              bgColor="#FFFFFF"
-              fgColor="#142D55"
-              title="Scan to open WhatsApp water point reporting chat"
-              className="w-36 h-36 sm:w-40 sm:h-40 block"
-            />
-            <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#526075]">
-              <Smartphone className="w-3.5 h-3.5 text-[#1E6B3E] shrink-0" aria-hidden="true" />
-              <span>Scan with phone camera</span>
+          {isConfigured ? (
+            <div
+              data-testid="whatsapp-qr-container"
+              className="flex flex-col items-center gap-2 p-3 rounded-[10px] bg-white border border-[rgba(190,175,135,0.34)] shadow-[0_2px_8px_rgba(20,45,85,0.05)]"
+            >
+              <QRCodeSVG
+                value={chatUrl}
+                size={152}
+                level="M"
+                marginSize={2}
+                bgColor="#FFFFFF"
+                fgColor="#142D55"
+                title="Scan to open WhatsApp water point reporting chat"
+                className="w-36 h-36 sm:w-40 sm:h-40 block"
+              />
+              <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#526075]">
+                <Smartphone className="w-3.5 h-3.5 text-[#1E6B3E] shrink-0" aria-hidden="true" />
+                <span>Scan with phone camera</span>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div
+              data-testid="whatsapp-planned-status"
+              className="w-full md:w-[240px] p-4 rounded-[10px] bg-[#FAF8F1] border border-[#D9C99A]/65 text-center space-y-1.5"
+            >
+              <div className="w-9 h-9 rounded-full bg-[#FDF5E1] border border-[#F3DFAD] flex items-center justify-center mx-auto text-[#8A6108]">
+                <Clock className="w-4 h-4" aria-hidden="true" />
+              </div>
+              <p className="text-xs font-semibold text-[#142D55]">
+                WhatsApp Integration Planned
+              </p>
+              <p className="text-[11px] text-[#526075] leading-snug">
+                This feature is planned and will be enabled in a future release.
+              </p>
+            </div>
+          )}
         </div>
       </div>
     </section>

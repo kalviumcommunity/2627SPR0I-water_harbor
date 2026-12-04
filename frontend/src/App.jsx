@@ -13,7 +13,7 @@ function AppContent() {
   const { toast, hideToast } = useApp();
 
   return (
-    <div className="min-h-screen flex flex-col justify-between bg-[#F3F6FC] text-[#102454]">
+    <div className="min-h-screen flex flex-col justify-between wh-app-gradient text-[#102454]">
       <div>
         <Navbar />
         <main>

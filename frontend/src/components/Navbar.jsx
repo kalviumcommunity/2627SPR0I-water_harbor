@@ -47,7 +47,7 @@ export function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-white/98 backdrop-blur-md border-b border-[rgba(190,175,135,0.28)] shadow-[0_1px_4px_rgba(20,45,85,0.03)]">
+    <header className="sticky top-0 z-40 bg-[#FAF8F1]/95 backdrop-blur-md border-b border-[#D9C99A] shadow-[0_1px_4px_rgba(20,45,85,0.03)]">
       {/* Backend Connection Error Banner */}
       {error && (
         <div className="bg-[#FBEDEB] border-b border-[#F2CBC6]">
@@ -226,7 +226,7 @@ export function Navbar() {
 
       {/* Mobile Drawer Menu */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-t border-[rgba(190,175,135,0.28)] bg-white px-4 pt-3 pb-4 space-y-2">
+        <div className="md:hidden border-t border-[#D9C99A] bg-[#FAF8F1] px-4 pt-3 pb-4 space-y-2">
           <Link
             to="/"
             onClick={() => setMobileMenuOpen(false)}

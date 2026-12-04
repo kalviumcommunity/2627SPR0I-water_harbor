@@ -28,7 +28,7 @@ describe('WhatsAppReportCard', () => {
     expect(container.textContent).toContain('Block 1 Floor 1 - No water');
   });
 
-  it('renders nothing without developer warnings when WhatsApp is unconfigured', () => {
+  it('renders planned-feature presentation without developer warnings when WhatsApp is unconfigured', () => {
     const config = getWhatsAppConfig({});
 
     const { container } = render(
@@ -37,9 +37,19 @@ describe('WhatsAppReportCard', () => {
       </MemoryRouter>
     );
 
-    expect(container.firstChild).toBeNull();
+    expect(screen.getByTestId('whatsapp-report-section')).toBeTruthy();
+    expect(screen.getByTestId('whatsapp-planned-status')).toBeTruthy();
+    expect(container.textContent).toContain('WhatsApp Quick Report');
+    expect(container.textContent).toContain('Report an Unavailable Water Point via WhatsApp');
+    expect(container.textContent).toContain('Block 1 Floor 1 - No water');
+    expect(container.textContent).toContain('WhatsApp Integration Planned');
+    expect(container.textContent).toContain('This feature is planned and will be enabled in a future release.');
+
+    const webFormLink = screen.getByRole('link', { name: /report via web form/i });
+    expect(webFormLink.getAttribute('href')).toBe('/report');
+
     expect(container.textContent).not.toContain('VITE_WHATSAPP_REPORT_NUMBER');
-    expect(screen.queryByTestId('whatsapp-unconfigured-fallback')).toBeNull();
+    expect(container.textContent).not.toContain('Not Configured');
     expect(screen.queryByTestId('whatsapp-qr-container')).toBeNull();
     expect(screen.queryByTestId('whatsapp-direct-link')).toBeNull();
   });
