@@ -28,16 +28,18 @@ describe('WhatsAppReportCard', () => {
     expect(container.textContent).toContain('Block 1 Floor 1 - No water');
   });
 
-  it('renders configuration fallback without QR or hardcoded number when unconfigured', () => {
+  it('renders nothing without developer warnings when WhatsApp is unconfigured', () => {
     const config = getWhatsAppConfig({});
 
-    render(
+    const { container } = render(
       <MemoryRouter>
         <WhatsAppReportCard config={config} />
       </MemoryRouter>
     );
 
-    expect(screen.getByTestId('whatsapp-unconfigured-fallback')).toBeTruthy();
+    expect(container.firstChild).toBeNull();
+    expect(container.textContent).not.toContain('VITE_WHATSAPP_REPORT_NUMBER');
+    expect(screen.queryByTestId('whatsapp-unconfigured-fallback')).toBeNull();
     expect(screen.queryByTestId('whatsapp-qr-container')).toBeNull();
     expect(screen.queryByTestId('whatsapp-direct-link')).toBeNull();
   });

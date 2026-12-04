@@ -95,10 +95,30 @@ export function getDescendantLocationIds(campusLocations, rootLocationId) {
 }
 
 /**
+ * Collect all location IDs belonging to active blocks and their descendants.
+ */
+export function getAllBlockDescendantIds(campusLocations = []) {
+  const result = new Set();
+  for (const loc of campusLocations) {
+    if (loc && loc.location_type === 'block' && loc.is_active !== false) {
+      const descendants = getDescendantLocationIds(campusLocations, loc.id);
+      if (descendants) {
+        for (const id of descendants) {
+          result.add(id);
+        }
+      }
+    }
+  }
+  return result;
+}
+
+/**
  * Build deduplicated floor filter options from the campus location hierarchy.
  *
  * - When ``selectedBlockId`` is `'ALL'`, groups floor nodes across all blocks by
  *   normalized floor name so e.g. "Floor 1" and "Floor 2" appear once each.
+ * - When ``selectedBlockId`` is `'OTHER'` and no building is selected, returns `[]`
+ *   because standalone facilities do not belong to block floors.
  * - When a specific block is selected, includes only floor nodes belonging to
  *   that block's subtree.
  */
@@ -107,10 +127,17 @@ export function getFloorFilterOptions(
   selectedBlockId = 'ALL',
   selectedBuildingId = 'ALL'
 ) {
+  if (
+    selectedBlockId === 'OTHER' &&
+    (!selectedBuildingId || selectedBuildingId === 'ALL')
+  ) {
+    return [];
+  }
+
   const scopeRootId =
     selectedBuildingId && selectedBuildingId !== 'ALL'
       ? selectedBuildingId
-      : selectedBlockId && selectedBlockId !== 'ALL'
+      : selectedBlockId && selectedBlockId !== 'ALL' && selectedBlockId !== 'OTHER'
       ? selectedBlockId
       : null;
 
@@ -199,8 +226,12 @@ export function filterWaterPointsStructured({
   selectedActiveState = 'active', // 'active' | 'inactive' | 'all'
   searchQuery = '',
 }) {
+  const isOtherLocationsFilter = selectedBlockId === 'OTHER';
+  const allBlockDescendantIds = isOtherLocationsFilter
+    ? getAllBlockDescendantIds(campusLocations)
+    : null;
   const blockIds =
-    selectedBlockId !== 'ALL'
+    !isOtherLocationsFilter && selectedBlockId !== 'ALL'
       ? getDescendantLocationIds(campusLocations, selectedBlockId)
       : null;
   const floorIds =
@@ -229,7 +260,12 @@ export function filterWaterPointsStructured({
     if (activeFilter === 'resolved' && (hasActive || !hasResolved)) return false;
     if (activeFilter === 'none' && (hasActive || hasResolved)) return false;
 
-    if (blockIds && (!wp.campus_location_id || !blockIds.has(wp.campus_location_id))) {
+    if (isOtherLocationsFilter) {
+      const locId = wp.campus_location_id != null ? Number(wp.campus_location_id) : null;
+      if (locId != null && allBlockDescendantIds.has(locId)) {
+        return false;
+      }
+    } else if (blockIds && (!wp.campus_location_id || !blockIds.has(wp.campus_location_id))) {
       return false;
     }
     if (floorIds && (!wp.campus_location_id || !floorIds.has(wp.campus_location_id))) {

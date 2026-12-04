@@ -109,4 +109,28 @@ test('exact 18-station campus filters: Block 1 + Floor 1, Library, and standalon
   });
   assert.equal(searchDevdan.length, 1);
   assert.equal(searchDevdan[0].name, 'Devdan Hall Water Point');
+
+  // "Other locations" (OTHER) shows ONLY the 6 standalone facilities and excludes Blocks 1-6
+  const otherLocations = filterWaterPointsStructured({
+    waterPoints,
+    campusLocations: locations,
+    selectedBlockId: 'OTHER',
+  });
+  assert.equal(otherLocations.length, 6);
+  assert.deepEqual(
+    otherLocations.map((wp) => wp.building),
+    [
+      'Canteen',
+      'Library',
+      'Sports Ground',
+      'Auditorium',
+      'Administration Office',
+      'Devdan Hall',
+    ]
+  );
+  assert.equal(
+    otherLocations.some((wp) => /^Block \d+/.test(wp.name)),
+    false
+  );
+  assert.deepEqual(getFloorFilterOptions(locations, 'OTHER', 'ALL'), []);
 });

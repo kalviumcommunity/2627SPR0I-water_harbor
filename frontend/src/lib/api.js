@@ -133,6 +133,11 @@ export async function fetchReports() {
   return [...unresolved, ...resolved];
 }
 
+export async function fetchReportConfig() {
+  const res = await apiClient.get('/api/reports/config');
+  return res.data;
+}
+
 export async function fetchMyConfirmations() {
   const res = await apiClient.get('/api/reports/my-confirmations');
   return res.data?.report_ids || [];

@@ -54,6 +54,9 @@ services:
       # Photo uploads disabled until external S3/R2 bucket credentials are attached
       - key: PHOTO_UPLOADS_ENABLED
         value: "false"
+      # Disable public Prometheus /metrics endpoint in production
+      - key: ENABLE_METRICS
+        value: "false"
       - key: STORAGE_BACKEND
         value: s3
       # Meta WhatsApp Cloud API (kept disabled on Render free tier due to 15-min idle sleep)
@@ -104,6 +107,9 @@ services:
       # https://water-harbor-backend.onrender.com
       - key: VITE_API_URL
         sync: false
+      # Match backend PHOTO_UPLOADS_ENABLED setting on Render free tier
+      - key: VITE_PHOTO_UPLOADS_ENABLED
+        value: "false"
       # Set to your verified production WhatsApp Business E.164 phone number (e.g. 91XXXXXXXXXX)
       # Never set Meta's sandbox test number in production
       - key: VITE_WHATSAPP_REPORT_NUMBER

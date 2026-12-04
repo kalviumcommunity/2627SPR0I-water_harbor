@@ -10,6 +10,7 @@ import {
   fetchReports,
   fetchStaffReports,
   fetchStaffSession,
+  fetchReportConfig,
   fetchMyConfirmations,
   staffLogin as apiStaffLogin,
   staffLogout as apiStaffLogout,
@@ -34,6 +35,16 @@ export function AppProvider({ children }) {
   const [campusLocations, setCampusLocations] = useState([]);
   const [reports, setReports] = useState([]);
   const [confirmedReportIds, setConfirmedReportIds] = useState(() => new Set());
+  const [photoUploadsEnabled, setPhotoUploadsEnabled] = useState(() => {
+    if (
+      typeof import.meta !== 'undefined' &&
+      import.meta.env &&
+      String(import.meta.env.VITE_PHOTO_UPLOADS_ENABLED).toLowerCase() === 'false'
+    ) {
+      return false;
+    }
+    return true;
+  });
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState(null);
@@ -127,7 +138,7 @@ export function AppProvider({ children }) {
             setLoading(true);
           }
           try {
-            const [{ waterPoints: wpData, reports: repData }, locData, myConf] =
+            const [{ waterPoints: wpData, reports: repData }, locData, myConf, reportConfig] =
               await Promise.all([
                 fetchDashboardData({
                   isAuthenticated,
@@ -140,6 +151,7 @@ export function AppProvider({ children }) {
                   () => []
                 ),
                 fetchMyConfirmations().catch(() => []),
+                fetchReportConfig().catch(() => null),
               ]);
 
             if (!isMountedRef.current || !ticket.isLatest()) {
@@ -150,6 +162,9 @@ export function AppProvider({ children }) {
             setReports(repData);
             setCampusLocations(locData);
             setConfirmedReportIds(new Set(myConf));
+            if (typeof reportConfig?.photo_uploads_enabled === 'boolean') {
+              setPhotoUploadsEnabled(reportConfig.photo_uploads_enabled);
+            }
             setError(null);
             setLastUpdated(new Date().toISOString());
             return { ok: true, waterPoints: wpData, reports: repData };
@@ -519,6 +534,7 @@ export function AppProvider({ children }) {
     campusLocations,
     reports,
     confirmedReportIds,
+    photoUploadsEnabled,
     activeReportsMap,
     resolvedReportsMap,
     stats,

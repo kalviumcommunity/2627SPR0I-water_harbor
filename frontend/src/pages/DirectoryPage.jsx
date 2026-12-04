@@ -13,6 +13,7 @@ import { STAFF_REFRESH_INTERVAL_MS, startDashboardPolling } from '../lib/reliabi
 import {
   WATER_POINT_TYPE_OPTIONS,
   filterWaterPointsStructured,
+  getAllBlockDescendantIds,
   getDescendantLocationIds,
   getFloorFilterOptions,
 } from '../lib/locationFilters';
@@ -68,8 +69,16 @@ export function DirectoryPage() {
 
   const selectedBlockDescendants = useMemo(
     () =>
-      selectedBlockId !== 'ALL'
+      selectedBlockId !== 'ALL' && selectedBlockId !== 'OTHER'
         ? getDescendantLocationIds(campusLocations, selectedBlockId)
+        : null,
+    [campusLocations, selectedBlockId]
+  );
+
+  const allBlockDescendants = useMemo(
+    () =>
+      selectedBlockId === 'OTHER'
+        ? getAllBlockDescendantIds(campusLocations)
         : null,
     [campusLocations, selectedBlockId]
   );
@@ -84,6 +93,9 @@ export function DirectoryPage() {
           if (selectedBlockDescendants && !selectedBlockDescendants.has(l.id)) {
             return false;
           }
+          if (allBlockDescendants && allBlockDescendants.has(l.id)) {
+            return false;
+          }
           return true;
         })
         .sort((a, b) =>
@@ -92,7 +104,7 @@ export function DirectoryPage() {
             sensitivity: 'base',
           })
         ),
-    [campusLocations, selectedBlockDescendants]
+    [campusLocations, selectedBlockDescendants, allBlockDescendants]
   );
 
   const effectiveBuildingId =
@@ -115,7 +127,7 @@ export function DirectoryPage() {
     const scopeRootId =
       effectiveBuildingId !== 'ALL'
         ? effectiveBuildingId
-        : selectedBlockId !== 'ALL'
+        : selectedBlockId !== 'ALL' && selectedBlockId !== 'OTHER'
         ? selectedBlockId
         : null;
     const scopeDescendants = scopeRootId
@@ -130,6 +142,13 @@ export function DirectoryPage() {
         if (scopeDescendants && !scopeDescendants.has(l.id)) {
           return false;
         }
+        if (
+          effectiveBuildingId === 'ALL' &&
+          allBlockDescendants &&
+          allBlockDescendants.has(l.id)
+        ) {
+          return false;
+        }
         return true;
       })
       .sort((a, b) =>
@@ -138,7 +157,7 @@ export function DirectoryPage() {
           sensitivity: 'base',
         })
       );
-  }, [campusLocations, selectedBlockId, effectiveBuildingId]);
+  }, [campusLocations, selectedBlockId, effectiveBuildingId, allBlockDescendants]);
 
   const effectiveAreaId =
     selectedAreaId !== 'ALL' &&
@@ -253,7 +272,7 @@ export function DirectoryPage() {
   const handleSelectBlock = (block) => {
     if (!block) return;
     if (block.id === 'other') {
-      setSelectedBlockId('ALL');
+      setSelectedBlockId('OTHER');
     } else {
       setSelectedBlockId(String(block.id));
     }
@@ -511,6 +530,9 @@ export function DirectoryPage() {
                       {b.name}
                     </option>
                   ))}
+                  {(blockSummary.unassigned || selectedBlockId === 'OTHER') && (
+                    <option value="OTHER">Other locations</option>
+                  )}
                 </select>
 
                 <select

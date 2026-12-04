@@ -167,6 +167,14 @@ async def submit_report(
             await form.close()
 
 
+@router.get("/config")
+def get_report_config():
+    """Return non-secret public reporting feature flags for the frontend."""
+    return {
+        "photo_uploads_enabled": bool(settings.PHOTO_UPLOADS_ENABLED),
+    }
+
+
 @router.get("/my-confirmations", response_model=MyConfirmationsResponse)
 def list_my_confirmations(
     request: Request,

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { IssueReportModal } from '../../src/components/reports/IssueReportModal';
 
 describe('ReportForm / IssueReportModal component (BL-4.7b)', () => {
@@ -60,7 +60,10 @@ describe('ReportForm / IssueReportModal component (BL-4.7b)', () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
 
     // Complete the submission
-    resolveSubmit({ success: true });
+    await act(async () => {
+      resolveSubmit({ success: true });
+      await pendingPromise;
+    });
   });
 
   it('validates description max length before calling onSubmit', () => {

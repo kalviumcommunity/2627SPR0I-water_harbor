@@ -92,7 +92,9 @@ export function BlockSection({
             key={card.id}
             block={card}
             selected={
-              card.id !== 'other' && String(selectedBlockId) === String(card.id)
+              card.id === 'other'
+                ? selectedBlockId === 'OTHER'
+                : String(selectedBlockId) === String(card.id)
             }
             onSelect={onSelectBlock}
           />

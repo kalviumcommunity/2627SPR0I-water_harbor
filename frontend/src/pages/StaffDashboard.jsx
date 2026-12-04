@@ -47,6 +47,7 @@ export function StaffDashboard() {
     error,
     lastUpdated,
     refreshData,
+    showToast,
     claimReportAction,
     unclaimReportAction,
     resolveReportAction,
@@ -90,6 +91,7 @@ export function StaffDashboard() {
   const [moderationNote, setModerationNote] = useState('');
   const [isRedacted, setIsRedacted] = useState(false);
   const [isModerating, setIsModerating] = useState(false);
+  const [moderationError, setModerationError] = useState('');
   const [isResolving, setIsResolving] = useState(false);
   const [assignmentFilter, setAssignmentFilter] = useState('all'); // 'all' | 'me' | 'unassigned'
 
@@ -201,18 +203,39 @@ export function StaffDashboard() {
     setModeratingReport(report);
     setModerationNote(report.public_note || '');
     setIsRedacted(Boolean(report.is_description_redacted));
+    setModerationError('');
   };
 
   const handleSaveModeration = async () => {
     if (!moderatingReport) return;
     setIsModerating(true);
+    setModerationError('');
     try {
       await moderateReport(moderatingReport.id, {
         public_note: moderationNote,
         is_description_redacted: isRedacted,
       });
-      await refreshData();
+      await refreshData({ silent: true, force: true });
       setModeratingReport(null);
+      setModerationError('');
+      showToast?.('Public advisory updated.', 'success');
+    } catch (err) {
+      let message;
+      if (err?.response?.status === 401) {
+        message = 'Your staff session has expired. Please sign in again before saving your changes.';
+      } else if (err?.response?.status === 403) {
+        message =
+          err.response?.data?.detail ||
+          'Security verification failed (CSRF or permission error). Please refresh and try again.';
+      } else if (!err?.response) {
+        message = 'Unable to reach the backend server. Your moderation changes were not saved.';
+      } else {
+        message =
+          err?.response?.data?.detail ||
+          'Failed to save moderation changes. Please try again.';
+      }
+      setModerationError(message);
+      showToast?.(message, 'error');
     } finally {
       setIsModerating(false);
     }
@@ -854,12 +877,27 @@ export function StaffDashboard() {
               </h3>
               <button
                 type="button"
-                onClick={() => setModeratingReport(null)}
-                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+                onClick={() => {
+                  setModeratingReport(null);
+                  setModerationError('');
+                }}
+                disabled={isModerating}
+                aria-label="Close moderation dialog"
+                className="text-slate-400 hover:text-slate-600 cursor-pointer disabled:opacity-50"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
+
+            {moderationError && (
+              <div
+                role="alert"
+                className="p-3 bg-[#FDF2F2] border border-[#F8C9C9] rounded-lg text-xs font-medium text-[#B91C1C] flex items-start gap-2"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0 text-[#D94B4B] mt-0.5" />
+                <span>{moderationError}</span>
+              </div>
+            )}
 
             <div className="space-y-3 text-xs">
               <div>
@@ -899,7 +937,10 @@ export function StaffDashboard() {
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#DFE6F0]">
               <button
                 type="button"
-                onClick={() => setModeratingReport(null)}
+                onClick={() => {
+                  setModeratingReport(null);
+                  setModerationError('');
+                }}
                 disabled={isModerating}
                 className="px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
               >

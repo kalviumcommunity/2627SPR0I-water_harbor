@@ -50,3 +50,35 @@ def test_rate_limit_rejection_metrics(client: TestClient):
     res = client.get("/metrics")
     assert res.status_code == 200
     assert 'http_rate_limit_exceeded_total{limiter="report_test_limiter"}' in res.text
+
+
+def test_metrics_endpoint_returns_404_when_disabled(client: TestClient, monkeypatch):
+    from app import main as app_main
+
+    monkeypatch.setattr(app_main.settings, "ENABLE_METRICS", False)
+    res = client.get("/metrics")
+    assert res.status_code == 404
+
+
+def test_metrics_disabled_by_default_in_production_and_can_be_explicitly_enabled():
+    from app.core.config import Settings
+
+    prod_default = Settings(
+        _env_file=None,
+        ENVIRONMENT="production",
+        SESSION_SECRET_KEY="S" * 48,
+        PARTICIPANT_HASH_SECRET="P" * 48,
+    )
+    assert prod_default.ENABLE_METRICS is False
+
+    prod_enabled = Settings(
+        _env_file=None,
+        ENVIRONMENT="production",
+        SESSION_SECRET_KEY="S" * 48,
+        PARTICIPANT_HASH_SECRET="P" * 48,
+        ENABLE_METRICS=True,
+    )
+    assert prod_enabled.ENABLE_METRICS is True
+
+    dev_default = Settings(_env_file=None, ENVIRONMENT="development")
+    assert dev_default.ENABLE_METRICS is True

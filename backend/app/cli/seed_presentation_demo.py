@@ -132,7 +132,7 @@ DEMO_INVENTORY_MANIFEST: Dict[str, Any] = _build_demo_manifest()
 DEMO_SAMPLE_REPORTS: List[Dict[str, Any]] = [
     {
         "water_point_name": "Block 1 - Floor 1 Water Point",
-        "description": "[Demo] Water not dispensing from station.",
+        "description": "Water not dispensing from station.",
         "status": ReportStatus.REPORTED_UNAVAILABLE.value,
         "hours_ago": 3,
         "assign_to_demo_staff": False,
@@ -140,7 +140,7 @@ DEMO_SAMPLE_REPORTS: List[Dict[str, Any]] = [
     },
     {
         "water_point_name": "Block 3 - Floor 2 Water Point",
-        "description": "[Demo] Low water pressure reported by students.",
+        "description": "Low water pressure reported by students.",
         "status": ReportStatus.REPORTED_UNAVAILABLE.value,
         "hours_ago": 5,
         "assign_to_demo_staff": False,
@@ -148,27 +148,27 @@ DEMO_SAMPLE_REPORTS: List[Dict[str, Any]] = [
     },
     {
         "water_point_name": "Library Water Point",
-        "description": "[Demo] Filter service light is blinking and flow is slow.",
+        "description": "Filter service light is blinking and flow is slow.",
         "status": ReportStatus.REPORTED_UNAVAILABLE.value,
         "hours_ago": 2,
         "assign_to_demo_staff": True,
-        "public_note": "[Demo] Facilities team notified; filter inspection scheduled.",
+        "public_note": "Facilities team notified; filter inspection scheduled.",
     },
     {
         "water_point_name": "Block 2 - Floor 1 Water Point",
-        "description": "[Demo] Tap valve was leaking continuously.",
+        "description": "Tap valve was leaking continuously.",
         "status": ReportStatus.STAFF_CONFIRMED_RESOLVED.value,
         "hours_ago": 18,
         "resolved_hours_ago": 12,
-        "resolution_notes": "[Demo] Replaced valve seal and confirmed normal operation.",
+        "resolution_notes": "Replaced valve seal and confirmed normal operation.",
     },
     {
         "water_point_name": "Canteen Water Point",
-        "description": "[Demo] Water supply temporarily stopped during lunch rush.",
+        "description": "Water supply temporarily stopped during lunch rush.",
         "status": ReportStatus.STAFF_CONFIRMED_RESOLVED.value,
         "hours_ago": 26,
         "resolved_hours_ago": 19,
-        "resolution_notes": "[Demo] Restored inlet supply line and verified flow.",
+        "resolution_notes": "Restored inlet supply line and verified flow.",
     },
 ]
 
@@ -388,6 +388,60 @@ def strip_demo_suffix_from_water_points(db: Session) -> int:
     return renamed
 
 
+def strip_demo_prefix_from_seeded_reports(db: Session) -> int:
+    """
+    In-place removal of ``[Demo] `` prefixes from ONLY the 5 known presentation
+    seed reports (descriptions, public advisories, and resolution notes).
+
+    Preserves report IDs, statuses, timestamps, assignments, photos, and history.
+    Never modifies real or student-submitted reports.
+    """
+    updated = 0
+    for spec in DEMO_SAMPLE_REPORTS:
+        wp = (
+            db.query(WaterPoint)
+            .filter(func.lower(WaterPoint.name) == spec["water_point_name"].lower())
+            .first()
+        )
+        if wp is None:
+            continue
+
+        prefixed_desc = f"[Demo] {spec['description']}"
+        prefixed_note = (
+            f"[Demo] {spec['public_note']}" if spec.get("public_note") else None
+        )
+        prefixed_res = (
+            f"[Demo] {spec['resolution_notes']}" if spec.get("resolution_notes") else None
+        )
+
+        candidates = (
+            db.query(IssueReport)
+            .filter(
+                IssueReport.water_point_id == wp.id,
+                IssueReport.description.in_([prefixed_desc, spec["description"]]),
+            )
+            .all()
+        )
+
+        for report in candidates:
+            changed = False
+            if report.description == prefixed_desc:
+                report.description = spec["description"]
+                changed = True
+            if prefixed_note and report.public_note == prefixed_note:
+                report.public_note = spec["public_note"]
+                changed = True
+            if prefixed_res and report.resolution_notes == prefixed_res:
+                report.resolution_notes = spec["resolution_notes"]
+                changed = True
+            if changed:
+                updated += 1
+
+    if updated:
+        db.commit()
+    return updated
+
+
 def seed_presentation_demo(
     db: Session,
     *,
@@ -405,6 +459,7 @@ def seed_presentation_demo(
     """
     cleanup_summary = cleanup_legacy_demo_records(db)
     renamed_water_points = strip_demo_suffix_from_water_points(db)
+    cleaned_reports = strip_demo_prefix_from_seeded_reports(db)
 
     inventory_summary = initialize_campus_inventory(
         db, DEMO_INVENTORY_MANIFEST, dry_run=False
@@ -533,6 +588,7 @@ def seed_presentation_demo(
     return {
         "cleanup": cleanup_summary,
         "renamed_water_points": renamed_water_points,
+        "cleaned_reports": cleaned_reports,
         "inventory": inventory_summary,
         "staff_status": staff_summary["status"],
         "staff_identifier": demo_staff.identifier if demo_staff else None,

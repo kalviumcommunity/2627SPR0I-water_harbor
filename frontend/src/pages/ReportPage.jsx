@@ -25,7 +25,14 @@ export function ReportPage() {
   const { waterPointId } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { activeWaterPoints, activeReportsMap, addReport, error, loading } = useApp();
+  const {
+    activeWaterPoints,
+    activeReportsMap,
+    addReport,
+    error,
+    loading,
+    photoUploadsEnabled = true,
+  } = useApp();
 
   const prefilledWpId = waterPointId || searchParams.get('wp') || '';
 
@@ -124,7 +131,11 @@ export function ReportPage() {
     setFeedback(null);
 
     try {
-      const res = await addReport(effectiveWpId, description, photoFile);
+      const res = await addReport(
+        effectiveWpId,
+        description,
+        photoUploadsEnabled ? photoFile : null
+      );
       if (res?.duplicate) {
         setFeedback({
           type: 'duplicate',
@@ -341,55 +352,57 @@ export function ReportPage() {
             </div>
 
             {/* Step 4: Optional Photo Upload */}
-            <div className="space-y-2">
-              <label
-                htmlFor="issue-photo"
-                className="block text-xs font-semibold uppercase tracking-wider text-[#102454]"
-              >
-                4. Attach Photo (Optional)
-              </label>
-
-              {!photoPreviewUrl ? (
+            {photoUploadsEnabled && (
+              <div className="space-y-2">
                 <label
                   htmlFor="issue-photo"
-                  className="flex items-center justify-center gap-2 px-4 py-3 border border-dashed border-[#CBD5E1] hover:border-[#102454] bg-[#F8FAFC] hover:bg-[#EDF2F9] rounded-lg text-xs text-[#5A6B87] cursor-pointer transition-colors"
+                  className="block text-xs font-semibold uppercase tracking-wider text-[#102454]"
                 >
-                  <Camera className="w-4 h-4 text-[#102454]" />
-                  <span>Upload a JPEG, PNG, or WebP image (max 5 MB)</span>
+                  4. Attach Photo (Optional)
                 </label>
-              ) : (
-                <div className="relative rounded-lg border border-[#DFE6F0] overflow-hidden bg-[#F8FAFC]">
-                  <img
-                    src={photoPreviewUrl}
-                    alt="Selected issue preview"
-                    className="w-full max-h-56 object-contain bg-white"
-                  />
-                  <button
-                    type="button"
-                    onClick={clearPhoto}
-                    disabled={isSubmitting}
-                    aria-label="Remove attached photo"
-                    className="absolute top-2 right-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white/95 hover:bg-[#FDF2F2] text-[#B91C1C] border border-[#F8C9C9] text-[11px] font-semibold shadow-xs cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                    <span>Remove</span>
-                  </button>
-                </div>
-              )}
 
-              <input
-                ref={fileInputRef}
-                id="issue-photo"
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={handlePhotoChange}
-                disabled={isSubmitting}
-                className="sr-only"
-              />
-              <p className="text-[11px] text-[#5A6B87] leading-relaxed">
-                Optional: only authenticated facilities staff can view submitted photos (they are not shown publicly). Location/EXIF metadata is stripped automatically &mdash; please avoid including faces or personal information.
-              </p>
-            </div>
+                {!photoPreviewUrl ? (
+                  <label
+                    htmlFor="issue-photo"
+                    className="flex items-center justify-center gap-2 px-4 py-3 border border-dashed border-[#CBD5E1] hover:border-[#102454] bg-[#F8FAFC] hover:bg-[#EDF2F9] rounded-lg text-xs text-[#5A6B87] cursor-pointer transition-colors"
+                  >
+                    <Camera className="w-4 h-4 text-[#102454]" />
+                    <span>Upload a JPEG, PNG, or WebP image (max 5 MB)</span>
+                  </label>
+                ) : (
+                  <div className="relative rounded-lg border border-[#DFE6F0] overflow-hidden bg-[#F8FAFC]">
+                    <img
+                      src={photoPreviewUrl}
+                      alt="Selected issue preview"
+                      className="w-full max-h-56 object-contain bg-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={clearPhoto}
+                      disabled={isSubmitting}
+                      aria-label="Remove attached photo"
+                      className="absolute top-2 right-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white/95 hover:bg-[#FDF2F2] text-[#B91C1C] border border-[#F8C9C9] text-[11px] font-semibold shadow-xs cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      <span>Remove</span>
+                    </button>
+                  </div>
+                )}
+
+                <input
+                  ref={fileInputRef}
+                  id="issue-photo"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handlePhotoChange}
+                  disabled={isSubmitting}
+                  className="sr-only"
+                />
+                <p className="text-[11px] text-[#5A6B87] leading-relaxed">
+                  Optional: only authenticated facilities staff can view submitted photos (they are not shown publicly). Location/EXIF metadata is stripped automatically &mdash; please avoid including faces or personal information.
+                </p>
+              </div>
+            )}
 
             {/* Action Bar */}
             <div className="pt-1 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">

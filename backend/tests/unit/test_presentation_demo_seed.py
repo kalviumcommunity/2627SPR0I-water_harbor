@@ -285,6 +285,46 @@ def test_seed_presentation_demo_strips_demo_suffix_in_place_preserving_ids_and_r
     assert after_report_ids == original_report_ids
 
 
+def test_seed_presentation_demo_strips_demo_prefix_from_seeded_reports_preserving_real_reports(db: Session):
+    """In-place cleanup removes [Demo] prefix from ONLY known seeded reports and preserves real reports."""
+    first = seed_presentation_demo(db, staff_access_key=None)
+    assert len(first["created_reports"]) == 5
+
+    # Re-introduce [Demo] prefix onto one seeded report and add a real student report
+    seeded_wp = db.query(WaterPoint).filter(WaterPoint.name == "Block 1 - Floor 1 Water Point").first()
+    other_wp = db.query(WaterPoint).filter(WaterPoint.name == "Devdan Hall Water Point").first()
+    assert seeded_wp is not None and other_wp is not None
+
+    seeded_report = (
+        db.query(IssueReport)
+        .filter(IssueReport.water_point_id == seeded_wp.id)
+        .first()
+    )
+    assert seeded_report is not None
+    orig_id = seeded_report.id
+    orig_reported_at = seeded_report.reported_at
+    seeded_report.description = "[Demo] Water not dispensing from station."
+
+    real_student_report = IssueReport(
+        water_point_id=other_wp.id,
+        description="[Demo] Student custom note should stay untouched",
+        status=ReportStatus.REPORTED_UNAVAILABLE.value,
+    )
+    db.add(real_student_report)
+    db.commit()
+
+    rerun = seed_presentation_demo(db, staff_access_key=None)
+    assert rerun["cleaned_reports"] == 1
+    assert db.query(IssueReport).count() == 6
+
+    db.refresh(seeded_report)
+    db.refresh(real_student_report)
+    assert seeded_report.id == orig_id
+    assert seeded_report.reported_at == orig_reported_at
+    assert seeded_report.description == "Water not dispensing from station."
+    assert real_student_report.description == "[Demo] Student custom note should stay untouched"
+
+
 def test_seed_presentation_demo_cli_noop_when_disabled(monkeypatch):
     """CLI exits 0 without seeding when ENABLE_PRESENTATION_DEMO_SEED is not true."""
     monkeypatch.delenv("ENABLE_PRESENTATION_DEMO_SEED", raising=False)

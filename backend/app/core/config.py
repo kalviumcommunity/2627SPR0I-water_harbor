@@ -105,7 +105,9 @@ class Settings(BaseSettings):
     ]
 
     # Prometheus Observability Metrics (BL-4.6b)
-    ENABLE_METRICS: bool = True
+    # Defaults to False in production to avoid public exposure; True in dev/test.
+    # Can be explicitly overridden via ENABLE_METRICS=true|false.
+    ENABLE_METRICS: Optional[bool] = None
 
     # Meta WhatsApp Cloud API Integration (optional; disabled until credentials are configured)
     WHATSAPP_ENABLED: bool = False
@@ -178,6 +180,8 @@ class Settings(BaseSettings):
                 )
             if self.SESSION_COOKIE_SECURE is None:
                 self.SESSION_COOKIE_SECURE = True
+        if self.ENABLE_METRICS is None:
+            self.ENABLE_METRICS = self.ENVIRONMENT != "production"
         if self.SESSION_COOKIE_SAMESITE == "none" and self.SESSION_COOKIE_SECURE is False:
             raise ValueError("SESSION_COOKIE_SAMESITE=none requires SESSION_COOKIE_SECURE=true.")
         return self

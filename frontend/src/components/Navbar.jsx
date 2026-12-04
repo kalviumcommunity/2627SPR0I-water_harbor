@@ -148,6 +148,19 @@ export function Navbar() {
               <span>Dashboard</span>
             </Link>
 
+            <Link
+              to="/report"
+              aria-current={isActive('/report') || location.pathname.startsWith('/report/') ? 'page' : undefined}
+              className={`wh-btn-secondary h-[34px] px-3.5 rounded-[7px] text-[12px] font-semibold inline-flex items-center gap-1.5 ${
+                isActive('/report') || location.pathname.startsWith('/report/')
+                  ? 'border-[#193C70] bg-[#EAF1FA]/60 text-[#142D55]'
+                  : 'text-[#142D55]'
+              }`}
+            >
+              <AlertCircle className="w-3.5 h-3.5 text-[#C9574E] shrink-0" aria-hidden="true" />
+              <span>Report Issue</span>
+            </Link>
+
             {isStaffAuthenticated ? (
               <div className="flex items-center gap-2">
                 <Link
