@@ -73,7 +73,7 @@ body {
   margin: 0;
   padding: 0;
   min-height: 100vh;
-  background-color: #fbfdff;
+  background-color: #e6f2ff;
   color: #142d55;
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -85,14 +85,10 @@ body {
   color: #142d55;
 }
 
-/* Global soft light-blue-to-white atmospheric page background */
+/* Global uniform soft light-blue page background */
 .wh-app-gradient {
-  background-color: #fafdff;
-  background-image:
-    radial-gradient(ellipse 72% 60% at 0% 0%, #d8ecff 0%, #eaf4ff 38%, rgba(255, 255, 255, 0) 74%),
-    radial-gradient(ellipse 72% 60% at 100% 100%, #d8ecff 0%, #eaf4ff 38%, rgba(255, 255, 255, 0) 74%);
-  background-repeat: no-repeat;
-  background-size: 100% 100%;
+  background-color: #e6f2ff;
+  background-image: none;
 }
 
 h1, h2, h3, h4, h5, h6, .font-heading {
