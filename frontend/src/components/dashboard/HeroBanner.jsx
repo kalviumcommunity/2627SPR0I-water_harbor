@@ -11,15 +11,23 @@ export function HeroBanner() {
     >
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-cover bg-center bg-no-repeat"
-        style={{ backgroundImage: "url('/campus-hero-bg.jpg')" }}
+        className="absolute inset-y-0 right-0 w-[320px] sm:w-[390px] lg:w-[430px] bg-no-repeat"
+        style={{
+          backgroundImage: "url('/campus-hero-bg.jpg')",
+          backgroundSize: '100% auto',
+          backgroundPosition: 'right 26%',
+          WebkitMaskImage:
+            'linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.55) 28%, black 58%, black 100%)',
+          maskImage:
+            'linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.55) 28%, black 58%, black 100%)',
+        }}
       />
       <div
         aria-hidden="true"
         className="absolute inset-0"
         style={{
           background:
-            'linear-gradient(105deg, rgba(12, 34, 67, 0.90) 0%, rgba(16, 42, 82, 0.78) 52%, rgba(20, 45, 85, 0.66) 100%)',
+            'linear-gradient(95deg, rgba(12, 34, 67, 0.94) 0%, rgba(12, 34, 67, 0.78) 46%, rgba(16, 42, 82, 0.42) 76%, rgba(20, 45, 85, 0.34) 100%)',
         }}
       />
 
