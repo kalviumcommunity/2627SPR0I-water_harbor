@@ -188,3 +188,14 @@ Pending implementation and final sprint demo.
 
 - Incident Issue & Tracking: [https://github.com/kalviumcommunity/2627SPR0I-water_harbor/issues/4](https://github.com/kalviumcommunity/2627SPR0I-water_harbor/issues/4)
 - Repository Issues: [https://github.com/kalviumcommunity/2627SPR0I-water_harbor/issues](https://github.com/kalviumcommunity/2627SPR0I-water_harbor/issues)
+
+  <img width="1917" height="935" alt="image" src="https://github.com/user-attachments/assets/e05d7c79-a4e4-4032-9d2e-dd0a8c4383f7" />
+
+  <img width="1918" height="922" alt="image" src="https://github.com/user-attachments/assets/bf424d8e-c1c7-42b3-84d9-a3900bcede0a" />
+
+  <img width="1918" height="922" alt="image" src="https://github.com/user-attachments/assets/0c1c9c5a-3cc7-48f6-a8cc-b9e2c3270675" />
+
+  <img width="1917" height="925" alt="image" src="https://github.com/user-attachments/assets/73ecc9d2-8c6d-4101-a367-cd9f634b64cb" />
+
+
+
